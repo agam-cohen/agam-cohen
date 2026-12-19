@@ -19,7 +19,7 @@ with **every aircraft tracked by tail number** and **hourly weather** at the 10 
 pip install -r requirements.txt
 streamlit run app.py
 ```
-The dashboard reads only the small summary tables in `data/agg/` (about 1 MB).
+The dashboard reads only the summary tables in `data/agg/` (about 8 MB).
 
 ## Rebuild the data from scratch
 1. Download the 12 monthly zips `On_Time_Reporting_Carrier_On_Time_Performance_1987_present_2024_<m>.zip`
@@ -37,7 +37,7 @@ python pipeline/make_tables.py  # additive summary tables -> data/agg/
 |---|---|
 | `pipeline/build_data.py` | Cleaning: cancelled/diverted handling, BTS cause columns only when reported, aircraft rotations (leg number, previous arrival delay, scheduled turn time), weather join in local time |
 | `pipeline/make_tables.py` | Additive sums and counts per dimension, so every dashboard filter re-aggregates exactly |
-| `app.py` | The dashboard (7 tabs: snowball, reliability, weather & causes, calendar, airports, conclusions, method) |
+| `app.py` | The dashboard, in English: Start here · The snowball effect · Which airline is reliable? · When to fly · What causes delays? · Airports & routes · Unusual days · Data & method. Sidebar filters (airline, airport, months, days of week, departure time) apply everywhere; many charts are clickable for drill-down. |
 | `data/agg/` | Summary tables used by the app |
 
 ## Data sources
