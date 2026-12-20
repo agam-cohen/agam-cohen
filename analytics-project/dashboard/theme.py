@@ -126,12 +126,12 @@ def fmt_n(n: float) -> str:
 
 def cbar(title: str, suffix: str = "") -> dict:
     """Colour-bar with an explicit unit in the title and on the ticks."""
-    return dict(title=dict(text=title, side="right"), ticksuffix=suffix, thickness=14, len=0.85)
+    return dict(title=dict(text=title, side="top"), ticksuffix=suffix, thickness=14, len=0.8, y=0.45)
 
 
 def hint(text: str) -> None:
     """Short interaction hint above a chart (kept to one line)."""
-    st.markdown(f"<div class='hint'>🖱 {text}</div>", unsafe_allow_html=True)
+    st.markdown(f"<div class='hint'><b>How to use:</b> {text}</div>", unsafe_allow_html=True)
 
 
 def place_labels(px: list[float], py: list[float], rad: list[float], texts: list[str], width: float, height: float,
