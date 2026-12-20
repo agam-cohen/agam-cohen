@@ -37,7 +37,7 @@ python pipeline/make_tables.py  # additive summary tables -> data/agg/
 |---|---|
 | `pipeline/build_data.py` | Cleaning: cancelled/diverted handling, BTS cause columns only when reported, aircraft rotations (leg number, previous arrival delay, scheduled turn time), weather join in local time |
 | `pipeline/make_tables.py` | Additive sums and counts per dimension, so every dashboard filter re-aggregates exactly |
-| `app.py` | The dashboard, in English: Start here · The snowball effect · Which airline is reliable? · When to fly · What causes delays? · Airports & routes · Unusual days · Data & method. Sidebar filters (airline, airport, months, days of week, departure time) apply everywhere; many charts are clickable for drill-down. |
+| `app.py` | The dashboard (English, colour-blind-safe Okabe-Ito / Cividis palette): Snowball effect · Airline reliability · When to fly · Causes · Airports & routes (map + route planner) · Unusual days · Data. Sidebar filters (airline, airport, months, days of week, departure hour) apply everywhere; charts have measure/axis selectors and click interactions. |
 | `data/agg/` | Summary tables used by the app |
 
 ## Data sources

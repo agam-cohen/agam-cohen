@@ -24,6 +24,7 @@ def metrics(g):
                 dep_n=("dep_delay", "count"), dep_sum=("dep_delay", "sum"), dep15=("dep15", "sum"),
                 arr_n=("arr_delay", "count"), arr_sum=("arr_delay", "sum"), arr15=("arr15", "sum"),
                 rec_n=("recovery", "count"), rec_sum=("recovery", "sum"),
+                arr30=("a30", "sum"), arr60=("a60", "sum"), arr120=("a120", "sum"), arr180=("a180", "sum"),
                 **{c: (c, "sum") for c in CAUSES})
     return out.reset_index()
 
@@ -46,6 +47,8 @@ def main():
     df["dow"] = df["dow"].astype(int)
     df["month"] = df["month"].astype(int)
     df["recovery"] = df["dep_delay"] - df["arr_delay"]   # minutes made up in the air
+    for t in (30, 60, 120, 180):
+        df[f"a{t}"] = (df["arr_delay"] >= t).astype("float32").where(df["arr_delay"].notna())
     top = df["origin"].value_counts().head(40).index
     df["origin40"] = df["origin"].where(df["origin"].isin(top), "Other")
     df["condition"] = df["condition"].map(COND_EN)
