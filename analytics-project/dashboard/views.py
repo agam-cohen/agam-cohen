@@ -595,12 +595,14 @@ def airports(D: dict, A: Slice, CUBE: pd.DataFrame) -> None:
     allr = total(rd)
     fig = go.Figure(go.Bar(y=[NAMES.get(c, c) for c in rr.index], x=rr[rk_] * rmul, orientation="h", marker=dict(color=BLUE),
                            text=[f"{v * rmul:.1f}{'%' if rmul == 100 else ' min'}  (n = {int(n):,})"
-                                 for v, n in zip(rr[rk_], rr.flights)], textposition="outside", cliponaxis=False,
+                                 for v, n in zip(rr[rk_], rr.flights)], textposition="auto", cliponaxis=False,
+                           insidetextanchor="end", insidetextfont=dict(color="white"), outsidetextfont=dict(color=INK),
                            customdata=np.c_[rr.flights, rr.arr_ge15 * 100, rr.cancel * 100],
                            hovertemplate="%{y}<br>n = %{customdata[0]:,.0f} flights<br>15+ min late: %{customdata[1]:.1f}%"
                                          "<br>cancelled: %{customdata[2]:.2f}%<extra></extra>"))
-    fig.add_vline(x=allr[rk_] * rmul, line=dict(color=GREY, dash="dot"), annotation_text="route average",
-                  annotation_font_color=INK2)
+    fig.add_vline(x=allr[rk_] * rmul, line=dict(color=GREY, dash="dot"), layer="below",
+                  annotation_text=f"route average {allr[rk_] * rmul:.1f}{'%' if rmul == 100 else ' min'}",
+                  annotation_position="top", annotation_font_color=INK2)
     style(fig, height=max(240, 60 * len(rr) + 90), title=f"{o} → {d_}",
           xaxis=dict(title=RM[rk_][0], ticksuffix="%" if rmul == 100 else "",
                      range=[min(0, float(rr[rk_].min() * rmul) * 1.3), float(rr[rk_].max() * rmul) * 1.3]),
