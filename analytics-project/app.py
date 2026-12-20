@@ -16,6 +16,15 @@ import streamlit as st
 T0 = time.perf_counter()
 st.set_page_config(page_title="US Flight Delays 2024", page_icon="✈️", layout="wide")
 
+# Streamlit Cloud keeps imported modules alive between git pushes; reload a dashboard module whose file changed
+# since it was loaded, so a new app.py never runs against stale helpers (seen as an ImportError after a push).
+import importlib, os, sys  # noqa: E401,E402
+for _m in ("dashboard.theme", "dashboard.data", "dashboard.state", "dashboard.views"):
+    _mod = sys.modules.get(_m)
+    if _mod is not None and os.path.getmtime(_mod.__file__) > getattr(_mod, "_loaded_at", 0):
+        importlib.reload(_mod)
+        _mod._loaded_at = time.time()
+
 from dashboard import state, views  # noqa: E402
 from dashboard.data import DOW, MONTHS, NAMES, Slice, describe, load, rows_in_memory, stress_tables, total  # noqa: E402
 from dashboard.state import Field  # noqa: E402
