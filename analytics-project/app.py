@@ -82,8 +82,8 @@ def show(fig, key=None, select=False):
             sel = ev.get("selection", {}) if hasattr(ev, "get") else getattr(ev, "selection", {})
             pts = sel.get("points", []) if hasattr(sel, "get") else getattr(sel, "points", [])
             return list(pts or [])
-        except TypeError:
-            pass
+        except Exception as e:  # noqa: BLE001
+            st.session_state["sel_err"] = f"{type(e).__name__}: {e}"
     st.plotly_chart(fig, key=key, **_wide(st.plotly_chart))
     return []
 
@@ -675,3 +675,4 @@ airline for flights that arrive 15+ minutes late. *n-th flight of the day* = ord
 **Scale.** The 7 million rows are reduced to additive tables of sums and counts (~8 MB). Every filter combination is
 recomputed exactly. Code: `pipeline/build_data.py` → `pipeline/make_tables.py` → `app.py`.
 """)
+    st.caption(f"Streamlit {st.__version__} · selection: {st.session_state.get('sel_err', 'ok')}")
