@@ -65,7 +65,9 @@ def init() -> None:
     # Re-assigning every key keeps the full state alive, so the URL and the A/B comparator never lose values.
     for k, f in FIELDS.items():
         v = st.session_state.get(k, f.default)
-        st.session_state[k] = f.default if v is None else v
+        if v is None or (f.kind == "range" and not (isinstance(v, (list, tuple)) and len(v) == 2)):
+            v = f.default
+        st.session_state[k] = v
 
 
 def params() -> dict[str, str]:
@@ -102,7 +104,10 @@ def share_url() -> str:
 def range_widget(fn, label: str, key: str, **kw):
     """Range sliders must get value= (Streamlit infers 'range' from it). The canonical value lives in `key`;
     the widget uses a generation-suffixed key so Reset / Reproduce can replace it."""
-    v = fn(label, value=tuple(st.session_state[key]), key=f"_{key}_{st.session_state.get('_gen', 0)}", **kw)
+    cur = st.session_state.get(key)
+    if not (isinstance(cur, (list, tuple)) and len(cur) == 2):
+        cur = FIELDS[key].default
+    v = fn(label, value=tuple(cur), key=f"_{key}_{st.session_state.get('_gen', 0)}", **kw)
     st.session_state[key] = tuple(v) if isinstance(v, (list, tuple)) else (v, v)
     return st.session_state[key]
 
