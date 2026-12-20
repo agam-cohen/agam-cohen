@@ -302,7 +302,8 @@ def reliability(cube: pd.DataFrame, TOT: pd.Series) -> None:
                                  marker=dict(size=11, color=col), showlegend=False,
                                  textfont=dict(color=INK if (moved or c == hl) else INK2),
                                  hovertemplate=f"{NAMES.get(c, c)}: #{rl[c]} → #{rr[c]}<extra></extra>"))
-    hint("Orange line = airline moves 3+ ranks between the two measures · red = highlighted airline · hover a line.")
+    hint("Light-orange line = airline moves 3+ ranks between the two measures · thick dark-orange line = highlighted "
+         "airline · hover a line.")
     style(fig, height=max(320, 34 * len(cr) + 70), margin=dict(l=40, r=40, t=30, b=20),
           yaxis=dict(range=[len(cr) + 0.6, 0.4], dtick=1, title="Rank", showgrid=False),
           xaxis=dict(showgrid=False, type="category", range=[-0.75, 1.75], side="top"))
@@ -532,10 +533,20 @@ def airports(D: dict, A: Slice, CUBE: pd.DataFrame) -> None:
             la, lo = COORDS[a]
             if all((la - COORDS[b][0]) ** 2 + (lo - COORDS[b][1]) ** 2 > 2.2 ** 2 for b in labelled):
                 labelled.append(a)
+        # put each label on the side that has no neighbouring airport within ~2.5 degrees
+        def side(a: str) -> str:
+            la, lo = COORDS[a]
+            near = [COORDS[b] for b in apd.index if b != a and (COORDS[b][0] - la) ** 2 + (COORDS[b][1] - lo) ** 2 < 2.5 ** 2]
+            for pos, ok in (("top center", lambda q: q[0] <= la), ("bottom center", lambda q: q[0] >= la),
+                            ("middle left", lambda q: q[1] >= lo), ("middle right", lambda q: q[1] <= lo)):
+                if all(ok(q) for q in near):
+                    return pos
+            return "top center"
+
         fig = go.Figure(go.Scattergeo(
             lat=[COORDS[a][0] for a in apd.index], lon=[COORDS[a][1] for a in apd.index],
             text=[a if a in labelled else "" for a in apd.index], hovertext=list(apd.index),
-            mode="markers+text", textposition="top center", textfont=dict(size=10, color=INK),
+            mode="markers+text", textposition=[side(a) for a in apd.index], textfont=dict(size=10, color=INK),
             marker=dict(size=8 + 34 * np.sqrt(apd.flights / apd.flights.max()), color=apd[ak] * amul, colorscale=SEQ,
                         line=dict(color="white", width=1), opacity=0.9,
                         colorbar=cbar({"late": "% departing<br>15+ min late", "cancel": "% cancelled",
@@ -583,15 +594,17 @@ def airports(D: dict, A: Slice, CUBE: pd.DataFrame) -> None:
         return
     allr = total(rd)
     fig = go.Figure(go.Bar(y=[NAMES.get(c, c) for c in rr.index], x=rr[rk_] * rmul, orientation="h", marker=dict(color=BLUE),
-                           text=[f"{v * rmul:.1f}{'%' if rmul == 100 else ' min'}" for v in rr[rk_]], textposition="outside",
+                           text=[f"{v * rmul:.1f}{'%' if rmul == 100 else ' min'}  (n = {int(n):,})"
+                                 for v, n in zip(rr[rk_], rr.flights)], textposition="outside", cliponaxis=False,
                            customdata=np.c_[rr.flights, rr.arr_ge15 * 100, rr.cancel * 100],
                            hovertemplate="%{y}<br>n = %{customdata[0]:,.0f} flights<br>15+ min late: %{customdata[1]:.1f}%"
                                          "<br>cancelled: %{customdata[2]:.2f}%<extra></extra>"))
     fig.add_vline(x=allr[rk_] * rmul, line=dict(color=GREY, dash="dot"), annotation_text="route average",
                   annotation_font_color=INK2)
     style(fig, height=max(240, 60 * len(rr) + 90), title=f"{o} → {d_}",
-          xaxis=dict(title=RM[rk_][0], ticksuffix="%" if rmul == 100 else "", rangemode="tozero"),
-          yaxis=dict(autorange="reversed"))
+          xaxis=dict(title=RM[rk_][0], ticksuffix="%" if rmul == 100 else "",
+                     range=[min(0, float(rr[rk_].min() * rmul) * 1.3), float(rr[rk_].max() * rmul) * 1.3]),
+          yaxis=dict(autorange="reversed"), margin=dict(l=90, r=40, t=50, b=50))
     show(fig, key="route")
 
 
