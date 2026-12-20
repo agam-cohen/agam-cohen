@@ -383,9 +383,9 @@ with tabs[1]:
                                      marker=dict(size=11, color=col), showlegend=False,
                                      textfont=dict(color=INK if (moved or c == hl) else INK2),
                                      hovertemplate=f"{NAMES.get(c, c)}: #{rl[c]} → #{rr[c]}<extra></extra>"))
-        style(fig, height=560, margin=dict(l=150, r=150, t=30, b=40),
-              yaxis=dict(autorange="reversed", dtick=1, title="Rank", showgrid=False),
-              xaxis=dict(showgrid=False, type="category"))
+        style(fig, height=560, margin=dict(l=40, r=40, t=30, b=40),
+              yaxis=dict(range=[len(cr) + 0.6, 0.4], dtick=1, title="Rank", showgrid=False),
+              xaxis=dict(showgrid=False, type="category", range=[-0.75, 1.75], side="top"))
         show(fig, key="slope")
 
 # ======================================================================= WHEN
@@ -414,10 +414,15 @@ with tabs[2]:
             rlab = [NAMES.get(r, r) for r in ridx] if rk == "carrier" else ridx
         zz = hm.pivot(index=rk, columns="dep_hour", values=mk).reindex(index=ridx)
         nz = hm.pivot(index=rk, columns="dep_hour", values="flights").reindex(index=ridx, columns=zz.columns)
-        fig = go.Figure(go.Heatmap(z=zz.values * mul, x=[f"{h:02d}:00" for h in zz.columns], y=rlab, colorscale=SEQ,
-                                   xgap=1.5, ygap=1.5, customdata=nz.values,
-                                   hovertemplate="%{y} · %{x}<br>" + wm + ": %{z:.1f}<br>%{customdata:,.0f} flights<extra></extra>",
+        xlab = [f"{h:02d}:00" for h in zz.columns]
+        fig = go.Figure(go.Heatmap(z=zz.values * mul, x=xlab, y=rlab, colorscale=SEQ, xgap=1.5, ygap=1.5, hoverinfo="skip",
                                    colorbar=dict(title=wm.split(" (")[0].replace("% ", "%<br>"))))
+        gx, gy = np.meshgrid(range(len(xlab)), range(len(rlab)))
+        fig.add_trace(go.Scatter(x=[xlab[i] for i in gx.ravel()], y=[rlab[j] for j in gy.ravel()], mode="markers",
+                                 marker=dict(size=22, symbol="square", color="rgba(0,0,0,0)"), showlegend=False,
+                                 customdata=np.c_[(zz.values * mul).ravel(), nz.values.ravel()],
+                                 hovertemplate="%{y} · %{x}<br>" + wm + ": %{customdata[0]:.1f}"
+                                               "<br>%{customdata[1]:,.0f} flights<extra></extra>"))
         style(fig, height=max(380, 26 * len(ridx) + 120), xaxis=dict(title="Scheduled departure hour", showgrid=False),
               yaxis=dict(showgrid=False, autorange="reversed", type="category"))
         pts = show(fig, key="when", select=True)
@@ -538,13 +543,15 @@ with tabs[3]:
             hovertemplate="<b>%{text}</b><br>%{x:.2f}% of departures<br>%{customdata[0]:,.0f} departures"
                           "<br>15+ min late: %{customdata[1]:.1f}%<br>cancelled: %{customdata[2]:.2f}%<extra></extra>"))
         style(fig, height=470, showlegend=False,
-              xaxis=dict(type="log", title="How often this weather occurs (% of departures, log scale)", ticksuffix="%"),
+              xaxis=dict(type="log", title="How often this weather occurs (% of departures, log scale)",
+                         tickvals=[0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 50, 100],
+                         ticktext=["0.1%", "0.2%", "0.5%", "1%", "2%", "5%", "10%", "20%", "50%", "100%"]),
               yaxis=dict(title=wy, ticksuffix="%" if yk != "avg" else "", rangemode="tozero"))
         show(fig, key="wx")
 
 # ======================================================================= AIRPORTS & ROUTES
 with tabs[4]:
-    question("Where do delays start?", "Bubble size = flights, colour = selected measure. Click an airport to plan a route from it.")
+    question("Where do delays start?", "40 busiest airports. Bubble size = flights, colour = selected measure. Hover for details; scroll to zoom.")
     am = st.radio("Colour shows", ["% departing 15+ min late", "% cancelled", "Average departure delay (min)"],
                   horizontal=True, key="am")
     ak, amul = {"% departing 15+ min late": ("late", 100), "% cancelled": ("cancel", 100),
@@ -563,9 +570,7 @@ with tabs[4]:
                           "<br>cancelled: %{customdata[2]:.2f}%<br>average delay: %{customdata[3]:.1f} min<extra></extra>"))
         fig.update_geos(scope="usa", showland=True, landcolor="#f3f4f6", showlakes=False, subunitcolor="#d7dbe0")
         fig.update_layout(height=520, margin=dict(l=0, r=0, t=10, b=0), font=dict(family="Inter, Arial, sans-serif"))
-        pts = show(fig, key="map", select=True)
-        if pts and pts[0].get("text"):
-            st.session_state["route_from"] = pts[0]["text"]
+        show(fig, key="map")
 
     st.divider()
     question("Which airline should I take on my route?", "The 300 busiest routes in the US.")
@@ -573,7 +578,7 @@ with tabs[4]:
     org = rt.groupby("origin").flights.sum().sort_values(ascending=False).index.tolist()
     if org:
         r1, r2, r3 = st.columns([2, 2, 3])
-        want = st.session_state.get("route_from", AP if AP in org else "ATL")
+        want = AP if AP in org else "ATL"
         o = r1.selectbox("From", org, index=org.index(want) if want in org else 0)
         dests = rt[rt.origin == o].groupby("dest").flights.sum().sort_values(ascending=False).index.tolist()
         dd_ = r2.selectbox("To", dests)
@@ -619,10 +624,11 @@ with tabs[5]:
         cs, zmid, suf, cbt = SEQ, None, "%", um.split(" ")[1]
     wk = ((dl.index - pd.Timestamp("2023-12-31")).days // 7)
     dw = (dl.index.dayofweek + 1) % 7
-    fig = go.Figure(go.Heatmap(x=wk, y=dw, z=dl.v, colorscale=cs, zmid=zmid, xgap=2, ygap=2,
-                               customdata=np.c_[dl.index.strftime("%a %d %b %Y"), dl.flights.fillna(0)],
-                               hovertemplate="%{customdata[0]}<br>%{z:.1f}" + suf + "<br>%{customdata[1]:,.0f} flights<extra></extra>",
+    fig = go.Figure(go.Heatmap(x=wk, y=dw, z=dl.v, colorscale=cs, zmid=zmid, xgap=2, ygap=2, hoverinfo="skip",
                                colorbar=dict(title=cbt, ticksuffix=suf)))
+    fig.add_trace(go.Scatter(x=wk, y=dw, mode="markers", marker=dict(size=14, symbol="square", color="rgba(0,0,0,0)"),
+                             showlegend=False, customdata=np.c_[dl.index.strftime("%a %d %b %Y"), dl.v.round(1), dl.flights.fillna(0)],
+                             hovertemplate="%{customdata[0]}<br>%{customdata[1]}" + suf + "<br>%{customdata[2]:,.0f} flights<extra></extra>"))
     mt = [((pd.Timestamp(2024, m, 1) - pd.Timestamp("2023-12-31")).days // 7) for m in range(1, 13)]
     style(fig, height=300, margin=dict(l=55, r=25, t=20, b=40),
           xaxis=dict(tickvals=mt, ticktext=MONTHS, showgrid=False),
@@ -645,8 +651,9 @@ with tabs[5]:
                              marker=dict(color=BLUE), hovertemplate="%{y}: %{x:.1f}% late<extra></extra>"))
         fig.add_trace(go.Bar(y=[NAMES.get(c, c) for c in one.carrier], x=one.c, orientation="h", name="Cancelled",
                              marker=dict(color=VERMILLION), hovertemplate="%{y}: %{x:.1f}% cancelled<extra></extra>"))
-        style(fig, height=max(320, 38 * len(one) + 100), barmode="group", title=f"{day:%A %d %B %Y}",
-              xaxis=dict(ticksuffix="%", title="% of that airline's flights that day"), legend=dict(orientation="h", y=1.08))
+        style(fig, height=max(340, 38 * len(one) + 140), barmode="group", title=f"{day:%A %d %B %Y}",
+              xaxis=dict(ticksuffix="%", title="% of that airline's flights that day"),
+              legend=dict(orientation="h", y=-0.12, yanchor="top"), margin=dict(l=90, r=25, t=50, b=90))
         show(fig, key="day")
 
 # ======================================================================= DATA
