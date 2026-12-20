@@ -70,10 +70,19 @@ def init() -> None:
         st.session_state[k] = v
 
 
+def mark_auto(key: str, value: Any) -> None:
+    """Record a value a view chose automatically (e.g. the first example aircraft); it is treated as the default
+    and therefore not written into the URL, so an untouched view never gains extra parameters."""
+    st.session_state.setdefault("_auto", {})[key] = value
+
+
 def params() -> dict[str, str]:
     out = {}
+    auto = st.session_state.get("_auto", {})
     for k, f in FIELDS.items():
         v = st.session_state.get(k, f.default)
+        if k in auto and v == auto[k]:
+            continue
         if isinstance(v, list) and isinstance(f.default, list) and sorted(map(str, v)) == sorted(map(str, f.default)):
             continue
         if v != f.default:

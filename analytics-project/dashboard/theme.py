@@ -126,7 +126,8 @@ def fmt_n(n: float) -> str:
 
 def cbar(title: str, suffix: str = "") -> dict:
     """Colour-bar with an explicit unit in the title and on the ticks."""
-    return dict(title=dict(text=title, side="top"), ticksuffix=suffix, thickness=14, len=0.8, y=0.45)
+    return dict(title=dict(text=title, side="top", font=dict(size=12)), ticksuffix=suffix, thickness=14, len=0.7,
+                y=0.42, yanchor="middle")
 
 
 def hint(text: str) -> None:

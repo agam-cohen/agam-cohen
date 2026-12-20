@@ -61,7 +61,7 @@ def snowball(D: dict, A: Slice) -> None:
                           [BLUE, SKY, ORANGE, VERMILLION, PINK]):
             g = fr[fr.first_bin == b].groupby("leg_c")[["n", "dep15", "dep_sum"]].sum()
             if g.n.sum() > 0:
-                series.append((f"First flight {b}", g, col))
+                series.append((f"First flight: {b.lower()}", g, col))
     else:
         top = legs_a.groupby("carrier").n.sum().sort_values(ascending=False).index[:6]
         for c, col in zip(top, OI):
@@ -85,7 +85,9 @@ def snowball(D: dict, A: Slice) -> None:
             fig.add_trace(go.Scatter(x=[s.index[-1]], y=[s.y.iloc[-1]], mode="markers", showlegend=False, hoverinfo="skip",
                                      marker=dict(size=22, color="rgba(0,0,0,0)", line=dict(color=col, width=3))))
         style(fig, height=460, legend=dict(orientation="h", y=-0.24, x=0),
-              xaxis=dict(range=[0.6, 8.4], dtick=1, title="n-th flight of the same airplane that day (8 = 8 or more)"),
+              xaxis=dict(range=[1.6 if st.session_state.s_split == "first" else 0.6, 8.4], dtick=1,
+                         title="n-th flight of the same airplane that day (8 = 8 or more)"
+                         + (" · lines start at flight 2: flight 1 defines the line" if st.session_state.s_split == "first" else "")),
               yaxis=dict(range=[ylo * 1.1 if ylo < 0 else 0, ytop], title="% departing 15+ min late" if is_pct
                          else "Average departure delay (min)", ticksuffix="%" if is_pct else ""))
         return fig
@@ -145,9 +147,9 @@ def snowball(D: dict, A: Slice) -> None:
     first_dep = ex.groupby(["tail", "date"])["dep_delay"].transform("first")
     g1, g2, g3 = st.columns([2, 4, 1])
     g1.radio("Day type", ["late", "ontime"], key="g_kind",
-             format_func={"late": "First flight 45+ min late", "ontime": "First flight on time"}.get)
+             format_func={"late": "First flight left 45+ min late", "ontime": "First flight left on time (≤ 5 min late)"}.get)
     late_k = st.session_state.g_kind == "late"
-    pool = ex[(first_dep >= 45) if late_k else (first_dep < 45)][["tail", "date", "carrier"]]
+    pool = ex[(first_dep >= 45) if late_k else (first_dep <= 5)][["tail", "date", "carrier"]]
     pool = pool.drop_duplicates().reset_index(drop=True)
     badges(f"{len(pool)} example aircraft-days for the selected airlines (fixed random sample of 500 aircraft-days "
            "with 4+ flights, stored in the repo; not scaled in the stress test)", "pale = timetable, solid = actual",
@@ -160,6 +162,7 @@ def snowball(D: dict, A: Slice) -> None:
            for i, k in enumerate(keys)}
     if st.session_state.get("plane") not in lab:
         st.session_state["plane"] = keys[0]
+    state.mark_auto("plane", keys[0])  # an automatically chosen aircraft is not written into the link
 
     def _random() -> None:
         st.session_state["plane"] = keys[int(np.random.randint(len(keys)))]
@@ -540,11 +543,13 @@ def airports(D: dict, A: Slice, CUBE: pd.DataFrame) -> None:
         return
     if st.session_state.r_o not in org:
         st.session_state.r_o = org[0]
+        state.mark_auto("r_o", org[0])
     r1, r2, r3 = st.columns([2, 2, 3])
     r1.selectbox("From", org, key="r_o")
     dests = rt[rt.origin == st.session_state.r_o].groupby("dest").flights.sum().sort_values(ascending=False).index.tolist()
     if st.session_state.r_d not in dests:
         st.session_state.r_d = dests[0]
+        state.mark_auto("r_d", dests[0])
     r2.selectbox("To", dests, key="r_d")
     RM = {"arr_ge15": ("% arriving 15+ min late", 100), "cancel": ("% cancelled", 100),
           "avg_arr": ("Average arrival delay (min)", 1)}
