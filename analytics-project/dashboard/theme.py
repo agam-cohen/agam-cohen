@@ -48,6 +48,9 @@ def style(fig: go.Figure, **kw) -> go.Figure:
     return fig
 
 
+CONFIG = {"scrollZoom": False, "displaylogo": False}
+
+
 def selected_points(key: str) -> list[dict]:
     """Points currently selected on chart `key` (usable inside an on_select callback)."""
     ev = st.session_state.get(key)
@@ -61,14 +64,14 @@ def show(fig: go.Figure, key: str | None = None, select: bool = False, on_select
     on_select: optional callback run before the rerun (may change widget state)."""
     if select:
         try:
-            ev = st.plotly_chart(fig, key=key, on_select=on_select or "rerun", selection_mode=("points",),
+            ev = st.plotly_chart(fig, key=key, on_select=on_select or "rerun", selection_mode=("points",), config=CONFIG,
                                  **wide(st.plotly_chart))
             sel = ev.get("selection", {}) if hasattr(ev, "get") else getattr(ev, "selection", {})
             pts = sel.get("points", []) if hasattr(sel, "get") else getattr(sel, "points", [])
             return [dict(p) for p in (pts or []) if hasattr(p, "get")]
         except Exception:  # noqa: BLE001 - selection unsupported on this Streamlit build; draw a plain chart
             pass
-    st.plotly_chart(fig, key=key, **wide(st.plotly_chart))
+    st.plotly_chart(fig, key=key, config=CONFIG, **wide(st.plotly_chart))
     return []
 
 

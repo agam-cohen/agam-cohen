@@ -10,7 +10,7 @@ import streamlit as st
 
 from . import state
 from .data import CAUSES, COORDS, DOW, MONTHS, NAMES, SEASON, SUMS, Slice, rates, total
-from .theme import (A_COL, B_COL, BLUE, DIV, GREEN, GREY, INK, INK2, LIGHT, OI, ORANGE, PINK, SEQ, SKY, VERMILLION,
+from .theme import (CONFIG, A_COL, B_COL, BLUE, DIV, GREEN, GREY, INK, INK2, LIGHT, OI, ORANGE, PINK, SEQ, SKY, VERMILLION,
                     badges, clicked_index, fmt_n, selected_points, show_pick, pct, question, show, style, task, wide)
 
 CAUSE_COL = {"c_late_aircraft": BLUE, "c_carrier": ORANGE, "c_nas": GREEN, "c_weather": SKY, "c_security": PINK}
@@ -87,10 +87,10 @@ def snowball(D: dict, A: Slice) -> None:
     ph = st.empty()
     if play:
         for i in range(1, 9):
-            ph.plotly_chart(fig_upto(i), **wide(st.plotly_chart))
+            ph.plotly_chart(fig_upto(i), config=CONFIG, **wide(st.plotly_chart))
             time.sleep(0.5)
     else:
-        ph.plotly_chart(fig_upto(st.session_state.s_upto), **wide(st.plotly_chart))
+        ph.plotly_chart(fig_upto(st.session_state.s_upto), config=CONFIG, **wide(st.plotly_chart))
 
     st.divider()
     question("How much of a late arrival is passed on to the plane's next departure?")
