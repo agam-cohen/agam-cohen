@@ -352,6 +352,14 @@ def when(cube: pd.DataFrame, TOT: pd.Series, AIRPORTS: list) -> None:
     style(fig, height=max(380, 26 * len(ridx) + 120), xaxis=dict(title="Scheduled departure hour", showgrid=False),
           yaxis=dict(showgrid=False, autorange="reversed", type="category"))
     cols_ = list(zz.columns)
+    cur = st.session_state.get("w_cell") or ""
+    if "|" in cur:
+        cr_, ch_ = cur.split("|")
+        rmatch = [i for i, r in enumerate(ridx) if str(r) == cr_]
+        if rmatch and ch_.isdigit() and int(ch_) in cols_:
+            fig.add_trace(go.Scatter(x=[f"{int(ch_):02d}:00"], y=[rlab[rmatch[0]]], mode="markers", hoverinfo="skip",
+                                     showlegend=False, marker=dict(symbol="square-open", size=26, color=VERMILLION,
+                                                                   line=dict(width=3, color=VERMILLION))))
 
     def _cell(k: int) -> None:
         if k < len(ridx) * len(xlab):
@@ -376,8 +384,8 @@ def when(cube: pd.DataFrame, TOT: pd.Series, AIRPORTS: list) -> None:
                 sl = rates(sub.groupby("carrier")[SUMS].sum())
                 sl = sl[sl.flights >= 30]
                 if len(sl) >= 2 and rk != "carrier":
-                    m[4].metric("Lowest % late airline here", NAMES.get(sl.late.idxmin(), ""), pct(sl.late.min(), 1),
-                                delta_color="off")
+                    m[4].metric("Lowest % late airline here (30+ flights)",
+                                f"{NAMES.get(sl.late.idxmin(), '')} · {pct(sl.late.min(), 1)}")
         except (ValueError, IndexError, KeyError):
             pass
 
@@ -395,6 +403,10 @@ def causes(cube: pd.DataFrame, D: dict, A: Slice, AIRPORTS: list) -> None:
              format_func={"share": "% of delay minutes", "per_flight": "Delay minutes per flight",
                           "hours": "Total delay (hours)"}.get)
     key, norm = st.session_state.c_by, st.session_state.c_norm
+    badges({"share": "bar = 100% of the group's cause minutes",
+            "per_flight": "bar = cause minutes ÷ all scheduled flights in the group (on-time and cancelled included)",
+            "hours": "bar = sum of cause minutes ÷ 60"}[norm],
+           "groups with < 100 flights hidden")
     cdf = cube.copy()
     cdf["season"] = cdf.month.map(SEASON)
     if key == "origin40":
@@ -451,13 +463,17 @@ def causes(cube: pd.DataFrame, D: dict, A: Slice, AIRPORTS: list) -> None:
         for r in fx.itertuples():
             fig.add_trace(go.Scatter(x=[r.lo, r.hi], y=[r.f, r.f], mode="lines", line=dict(color=LIGHT, width=10),
                                      hoverinfo="skip", showlegend=False))
-        fig.add_trace(go.Scatter(x=fx.lo, y=fx.f, mode="markers+text", name="Best value", text=fx.best,
+        vfmt = (lambda v: f"{v:.1f}%") if fmul == 100 else (lambda v: f"{v:.1f} min")
+        fig.add_trace(go.Scatter(x=fx.lo, y=fx.f, mode="markers+text", name="Best value",
+                                 text=[f"{b} · {vfmt(v)}" for b, v in zip(fx.best, fx.lo)],
                                  textposition="bottom center", marker=dict(size=17, color=BLUE, line=dict(color="white", width=2)),
-                                 hovertemplate="%{y}: best = %{text} (%{x:.1f}" + unit + ")<extra></extra>"))
-        fig.add_trace(go.Scatter(x=fx.hi, y=fx.f, mode="markers+text", name="Worst value", text=fx.worst,
+                                 hovertemplate="%{y}: best = %{text}<extra></extra>"))
+        fig.add_trace(go.Scatter(x=fx.hi, y=fx.f, mode="markers+text", name="Worst value",
+                                 text=[f"{w} · {vfmt(v)}" for w, v in zip(fx.worst, fx.hi)],
                                  textposition="bottom center", marker=dict(size=17, color=VERMILLION, line=dict(color="white", width=2)),
-                                 hovertemplate="%{y}: worst = %{text} (%{x:.1f}" + unit + ")<extra></extra>"))
-        style(fig, height=420, xaxis=dict(title=lab_m, ticksuffix="%" if fmul == 100 else "", rangemode="tozero"),
+                                 hovertemplate="%{y}: worst = %{text}<extra></extra>"))
+        style(fig, height=420, xaxis=dict(title=lab_m, ticksuffix="%" if fmul == 100 else "",
+                                          range=[0, fx.hi.max() * 1.12]),
               yaxis=dict(type="category"), legend=dict(orientation="h", y=1.12))
         show(fig, key="factors")
 
@@ -510,11 +526,11 @@ def airports(D: dict, A: Slice, CUBE: pd.DataFrame) -> None:
     n_badges(base[base.origin40.isin(list(COORDS))], "unit: departing flights per airport",
              "40 busiest airports; airport filter not applied here (all 40 shown)")
     if len(apd):
-        # label an airport only if no busier labelled airport is within ~1.8 degrees (avoids NYC / DC clusters)
+        # label an airport only if no busier labelled airport is within ~2.2 degrees (avoids NYC / DC clusters)
         labelled = []
         for a in apd.sort_values("flights", ascending=False).index:
             la, lo = COORDS[a]
-            if all((la - COORDS[b][0]) ** 2 + (lo - COORDS[b][1]) ** 2 > 1.8 ** 2 for b in labelled):
+            if all((la - COORDS[b][0]) ** 2 + (lo - COORDS[b][1]) ** 2 > 2.2 ** 2 for b in labelled):
                 labelled.append(a)
         fig = go.Figure(go.Scattergeo(
             lat=[COORDS[a][0] for a in apd.index], lon=[COORDS[a][1] for a in apd.index],
