@@ -72,6 +72,21 @@ def show(fig: go.Figure, key: str | None = None, select: bool = False, on_select
     return []
 
 
+def show_pick(fig: go.Figure, key: str, handler, curve: int = 0) -> None:
+    """Clickable chart: handler(point_index) runs in a callback before the rerun. After each handled click the chart
+    is remounted under a new key, so it never keeps a stale selection and every click counts."""
+    gen_key = f"_gen_{key}"
+    full = f"{key}_{st.session_state.get(gen_key, 0)}"
+
+    def _cb() -> None:
+        i = clicked_index(selected_points(full), curve)
+        if i is not None:
+            handler(i)
+            st.session_state[gen_key] = st.session_state.get(gen_key, 0) + 1
+
+    show(fig, key=full, select=True, on_select=_cb)
+
+
 def clicked_index(points: list[dict], curve: int = 0) -> int | None:
     """Index of the first clicked point on a given trace (robust across Streamlit versions)."""
     for p in points:

@@ -11,7 +11,7 @@ import streamlit as st
 from . import state
 from .data import CAUSES, COORDS, DOW, MONTHS, NAMES, SEASON, SUMS, Slice, rates, total
 from .theme import (A_COL, B_COL, BLUE, DIV, GREEN, GREY, INK, INK2, LIGHT, OI, ORANGE, PINK, SEQ, SKY, VERMILLION,
-                    badges, clicked_index, fmt_n, selected_points, pct, question, show, style, task, wide)
+                    badges, clicked_index, fmt_n, selected_points, show_pick, pct, question, show, style, task, wide)
 
 CAUSE_COL = {"c_late_aircraft": BLUE, "c_carrier": ORANGE, "c_nas": GREEN, "c_weather": SKY, "c_security": PINK}
 MEASURES = {"late": ("% departing 15+ min late", 100, "%"), "cancel": ("% cancelled", 100, "%"),
@@ -212,9 +212,8 @@ def reliability(cube: pd.DataFrame, TOT: pd.Series) -> None:
     hl = st.session_state.hl
     order = list(cr.index)
 
-    def _pick() -> None:
-        i = clicked_index(selected_points("rel"))
-        if i is not None and i < len(order):
+    def _pick(i: int) -> None:
+        if i < len(order):
             st.session_state["hl"] = order[i]
     fig = go.Figure(go.Scatter(
         x=cr[xcol] * xm, y=cr[ycol] * 100, mode="markers+text", text=[NAMES.get(c, c) for c in cr.index],
@@ -233,7 +232,7 @@ def reliability(cube: pd.DataFrame, TOT: pd.Series) -> None:
     fig.add_vline(x=TOT[xcol] * xm, line=dict(color=GREY, dash="dot"))
     style(fig, height=540, xaxis=dict(title=XOPT[xcol][0]), yaxis=dict(title=f"Arrived {thr}+ minutes late (%)",
                                                                        ticksuffix="%", rangemode="tozero"))
-    show(fig, key="rel", select=True, on_select=_pick)
+    show_pick(fig, "rel", _pick)
 
     st.divider()
     question("Same airlines, two rankings")
@@ -301,9 +300,13 @@ def when(cube: pd.DataFrame, TOT: pd.Series, AIRPORTS: list) -> None:
     st.caption("Click a cell to see its numbers.")
     style(fig, height=max(380, 26 * len(ridx) + 120), xaxis=dict(title="Scheduled departure hour", showgrid=False),
           yaxis=dict(showgrid=False, autorange="reversed", type="category"))
-    k = clicked_index(show(fig, key="when", select=True), curve=1)
-    if k is not None:
-        st.session_state["w_cell"] = f"{ridx[k // len(xlab)]}|{zz.columns[k % len(xlab)]}"
+    cols_ = list(zz.columns)
+
+    def _cell(k: int) -> None:
+        if k < len(ridx) * len(xlab):
+            st.session_state["w_cell"] = f"{ridx[k // len(xlab)]}|{cols_[k % len(xlab)]}"
+
+    show_pick(fig, "when", _cell, curve=1)
     cell = st.session_state.get("w_cell") or ""
     if "|" in cell:
         r_raw, h_raw = cell.split("|")
@@ -541,9 +544,13 @@ def calendar(D: dict, A: Slice) -> None:
     style(fig, height=300, margin=dict(l=55, r=25, t=20, b=40), xaxis=dict(tickvals=mt, ticktext=MONTHS, showgrid=False),
           yaxis=dict(tickvals=list(range(7)), ticktext=["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"],
                      autorange="reversed", showgrid=False))
-    k = clicked_index(show(fig, key="cal", select=True), curve=1)
-    if k is not None and k < len(dl):
-        st.session_state["cal_day"] = dl.index[k].strftime("%Y-%m-%d")
+    days_ = list(dl.index.strftime("%Y-%m-%d"))
+
+    def _day(k: int) -> None:
+        if k < len(days_):
+            st.session_state["cal_day"] = days_[k]
+
+    show_pick(fig, "cal", _day, curve=1)
     day = pd.Timestamp(st.session_state.cal_day)
     one = D["daily"][(D["daily"].date == day) & D["daily"].carrier.isin(A.car)].copy()
     if len(one):
