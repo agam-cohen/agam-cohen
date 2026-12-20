@@ -6,6 +6,18 @@ tail numbers) + hourly airport weather (ASOS) at the 10 busiest airports.
 Run:  streamlit run app.py
 """
 import time
+import inspect
+
+# --- compatibility: newer Streamlit replaced use_container_width with width="stretch"
+def _wide(fn):
+    try:
+        params = inspect.signature(fn).parameters
+    except (TypeError, ValueError):
+        params = {}
+    if "width" in params and "use_container_width" not in params:
+        return {"width": "stretch"}
+    return {"use_container_width": True}
+
 from pathlib import Path
 
 import numpy as np
@@ -65,14 +77,13 @@ def show(fig, key=None, select=False):
     """Draw a chart. With select=True, return the points the user clicked (empty list if none)."""
     if select:
         try:
-            ev = st.plotly_chart(fig, use_container_width=True, key=key, on_select="rerun",
-                                 selection_mode=("points",))
+            ev = st.plotly_chart(fig, key=key, on_select="rerun", selection_mode=("points",), **_wide(st.plotly_chart))
             sel = ev.get("selection", {}) if hasattr(ev, "get") else getattr(ev, "selection", {})
             pts = sel.get("points", []) if hasattr(sel, "get") else getattr(sel, "points", [])
             return list(pts or [])
         except TypeError:  # older Streamlit without chart selections
             pass
-    st.plotly_chart(fig, use_container_width=True, key=key)
+    st.plotly_chart(fig, key=key, **_wide(st.plotly_chart))
     return []
 
 
@@ -273,15 +284,15 @@ with tabs[1]:
         return fig
 
     c1, c2 = st.columns([1, 5])
-    play = c1.button("▶ Play", use_container_width=True)
+    play = c1.button("▶ Play", **_wide(st.button))
     upto = c2.slider("Show the airplane's day up to flight #", 1, 8, 8, key="snow_upto")
     ph = st.empty()
     if play:
         for i in range(1, 9):
-            ph.plotly_chart(snow_fig(i), use_container_width=True)
+            ph.plotly_chart(snow_fig(i), **_wide(st.plotly_chart))
             time.sleep(0.55)
     else:
-        ph.plotly_chart(snow_fig(upto), use_container_width=True)
+        ph.plotly_chart(snow_fig(upto), **_wide(st.plotly_chart))
     if lg.n.sum():
         note(f"The first flight of the day leaves late {pct(lg.r.iloc[0])} of the time (planes start fresh in the "
              f"morning). By flight {int(lg.r.idxmax())}, {pct(lg.r.max())} leave late, and the average delay grows from "
@@ -407,7 +418,7 @@ with tabs[1]:
             columns={"leg": "Flight #", "origin": "From", "dest": "To", "dep_delay": "Departure delay (min)",
                      "arr_delay": "Arrival delay (min)", "turn_buffer": "Scheduled ground time (min)",
                      "c_late_aircraft": "Caused by late incoming plane (min)"}),
-            hide_index=True, use_container_width=True)
+            hide_index=True, **_wide(st.dataframe))
     else:
         st.info("No example airplanes for the selected airlines.")
 
@@ -824,7 +835,7 @@ with tabs[5]:
             st.dataframe(pd.DataFrame({"Airline": [NAMES.get(c, c) for c in rr.index], "Flights": rr.flights.astype(int).values,
                                        "Arrived 15+ min late": [pct(v, 1) for v in rr.arr_late],
                                        "Average arrival delay (min)": rr.avg_arr.round(1).values,
-                                       "Cancelled": [pct(v, 2) for v in rr.cancel]}), hide_index=True, use_container_width=True)
+                                       "Cancelled": [pct(v, 2) for v in rr.cancel]}), hide_index=True, **_wide(st.dataframe))
             if len(rr) == 1:
                 st.info("Only one airline flies this route in your selection.")
         else:
@@ -913,7 +924,7 @@ with tabs[6]:
         st.dataframe(pd.DataFrame({"Airline": an.carrier.map(NAMES).values, "Week": an.week.values,
                                    "Late that week": [pct(v) for v in an.late], "How unusual (z)": an.z.round(1).values,
                                    "Cancelled that week": [pct(c / f, 1) for c, f in zip(an.cancelled, an.flights)]}).head(10),
-                     hide_index=True, use_container_width=True)
+                     hide_index=True, **_wide(st.dataframe))
 
 # ======================================================================= 7. DATA
 with tabs[7]:
