@@ -8,6 +8,7 @@ import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
+from . import state
 from .data import CAUSES, COORDS, DOW, MONTHS, NAMES, SEASON, SUMS, Slice, rates, total
 from .theme import (A_COL, B_COL, BLUE, DIV, GREEN, GREY, INK, INK2, LIGHT, OI, ORANGE, PINK, SEQ, SKY, VERMILLION,
                     badges, clicked_index, fmt_n, pct, question, show, style, task, wide)
@@ -564,10 +565,12 @@ def compare(D: dict, A: Slice, B: Slice, CUBE: pd.DataFrame) -> None:
         b1, b2, b3 = st.columns(3)
         b1.multiselect("B · airlines", sorted(NAMES, key=NAMES.get), key="b_car", format_func=lambda c: f"{NAMES[c]} ({c})")
         b2.selectbox("B · departure airport", st.session_state["_airport_opts"], key="b_ap")
-        b3.select_slider("B · months", options=list(range(1, 13)), key="b_m", format_func=lambda m: MONTHS[m - 1])
+        with b3:
+            state.range_widget(st.select_slider, "B · months", "b_m", options=list(range(1, 13)), format_func=lambda m: MONTHS[m - 1])
         b4, b5 = st.columns([2, 1])
         b4.multiselect("B · days of the week", list(DOW), key="b_dow", format_func=lambda d: DOW[d])
-        b5.slider("B · departure hour", 0, 23, key="b_h", format="%d:00")
+        with b5:
+            state.range_widget(st.slider, "B · departure hour", "b_h", min_value=0, max_value=23, format="%d:00")
     if not B.car or not B.dows:
         st.warning("Slice B needs at least one airline and one day.")
         return

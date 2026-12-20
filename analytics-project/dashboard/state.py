@@ -99,8 +99,21 @@ def share_url() -> str:
     return base + ("?" + urlencode(p, safe=",-") if p else "")
 
 
+def range_widget(fn, label: str, key: str, **kw):
+    """Range sliders must get value= (Streamlit infers 'range' from it). The canonical value lives in `key`;
+    the widget uses a generation-suffixed key so Reset / Reproduce can replace it."""
+    v = fn(label, value=tuple(st.session_state[key]), key=f"_{key}_{st.session_state.get('_gen', 0)}", **kw)
+    st.session_state[key] = tuple(v) if isinstance(v, (list, tuple)) else (v, v)
+    return st.session_state[key]
+
+
+def _bump() -> None:
+    st.session_state["_gen"] = st.session_state.get("_gen", 0) + 1
+
+
 def reset() -> None:
     """on_click callback: every control back to its default."""
+    _bump()
     for k, f in FIELDS.items():
         st.session_state[k] = f.default
     st.query_params.clear()
@@ -108,5 +121,6 @@ def reset() -> None:
 
 def apply(encoded: dict[str, str]) -> None:
     """on_click callback: load a saved state (episode) - unspecified keys return to defaults."""
+    _bump()
     for k, f in FIELDS.items():
         st.session_state[k] = f.decode(encoded[k]) if k in encoded else f.default
