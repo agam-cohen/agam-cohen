@@ -26,6 +26,8 @@ CSS = """<style>
 .badge {display:inline-block; background:#eef2f6; color:#1a1a1a; border-radius: 10px; padding: 1px 8px;
         margin: 0 4px 2px 0; font-size: 0.78rem;}
 .task {color:#5f6b7a; font-size: 0.82rem; margin: 0 0 8px 0;}
+.hint {color:#5f6b7a; font-size: 0.78rem; margin: 2px 0 0 0;}
+.filters {color:#1a1a1a; font-size: 0.8rem; margin: 0 0 6px 0;}
 </style>"""
 
 
@@ -120,3 +122,75 @@ def pct(v: float | None, d: int = 0) -> str:
 
 def fmt_n(n: float) -> str:
     return f"{int(n):,}"
+
+
+def cbar(title: str, suffix: str = "") -> dict:
+    """Colour-bar with an explicit unit in the title and on the ticks."""
+    return dict(title=dict(text=title, side="right"), ticksuffix=suffix, thickness=14, len=0.85)
+
+
+def hint(text: str) -> None:
+    """Short interaction hint above a chart (kept to one line)."""
+    st.markdown(f"<div class='hint'>🖱 {text}</div>", unsafe_allow_html=True)
+
+
+def place_labels(px: list[float], py: list[float], rad: list[float], texts: list[str], width: float, height: float,
+                 char_w: float = 7.4, box_h: float = 17.0) -> list[tuple[float, float]]:
+    """Greedy, deterministic label placement in screen pixels (y grows downwards).
+
+    Each label tries positions around its marker at growing distance; it takes the first one that overlaps no
+    marker (other than its own), no earlier label and stays inside the plot. Returns the label-centre offset
+    (dx, dy) from each marker. Large markers are placed first.
+    """
+    boxes: list[tuple[float, float, float, float]] = []
+    out: list[tuple[float, float]] = [(0.0, 0.0)] * len(px)
+    dirs = [(0, -1), (1, 0), (0, 1), (-1, 0), (0.75, -0.75), (-0.75, -0.75), (0.75, 0.75), (-0.75, 0.75)]
+
+    def hits_circle(b, skip):
+        x0, y0, x1, y1 = b
+        for j, (cx, cy, rr) in enumerate(zip(px, py, rad)):
+            if j == skip:
+                continue
+            nx, ny = min(max(cx, x0), x1), min(max(cy, y0), y1)
+            if (nx - cx) ** 2 + (ny - cy) ** 2 < (rr + 2) ** 2:
+                return True
+        return False
+
+    def line_hits(i, cx, cy):
+        x0, y0 = px[i], py[i]
+        dx, dy = cx - x0, cy - y0
+        L = dx * dx + dy * dy or 1.0
+        for j, (qx, qy, rr) in enumerate(zip(px, py, rad)):
+            if j == i:
+                continue
+            t = max(0.0, min(1.0, ((qx - x0) * dx + (qy - y0) * dy) / L))
+            if (x0 + t * dx - qx) ** 2 + (y0 + t * dy - qy) ** 2 < (rr + 1) ** 2:
+                return True
+        return False
+
+    for i in sorted(range(len(px)), key=lambda k: -rad[k]):
+        w, chosen = len(texts[i]) * char_w + 6, None
+        for strict in (True, False):  # 2nd pass may cover a marker, never another label
+            for gap in (4, 18, 34, 52, 74, 100):
+                for ux, uy in dirs:
+                    cx = px[i] + ux * (rad[i] + gap + (w / 2 if ux and not uy else 0))
+                    cy = py[i] + uy * (rad[i] + gap + box_h / 2)
+                    b = (cx - w / 2, cy - box_h / 2, cx + w / 2, cy + box_h / 2)
+                    if b[0] < 0 or b[2] > width or b[1] < 0 or b[3] > height:
+                        continue
+                    if any(not (b[2] < o[0] or b[0] > o[2] or b[3] < o[1] or b[1] > o[3]) for o in boxes):
+                        continue
+                    if strict and (hits_circle(b, i) or (gap > 4 and line_hits(i, cx, cy))):
+                        continue
+                    chosen = (cx, cy, b)
+                    break
+                if chosen:
+                    break
+            if chosen:
+                break
+        if chosen is None:  # fall back: straight above
+            cx, cy = px[i], py[i] - rad[i] - 12
+            chosen = (cx, cy, (cx - w / 2, cy - box_h / 2, cx + w / 2, cy + box_h / 2))
+        boxes.append(chosen[2])
+        out[i] = (chosen[0] - px[i], chosen[1] - py[i])
+    return out

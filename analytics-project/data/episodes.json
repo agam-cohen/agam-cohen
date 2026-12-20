@@ -58,10 +58,10 @@
     "id": "E5",
     "question": "Which choice changes the risk of a delay the most?",
     "expectation": "Not formulated in advance.",
-    "observed": "Departure hour spans 7.7% (06:00) to 32.1% (20:00); airline spans 14.1% to 28.7% (arrivals).",
-    "interpretation": "Time of day is the largest single lever for a traveller.",
+    "observed": "Share departing 15+ min late, best to worst value: Departure hour 7.7% (06:00) to 32.1% (20:00); Departure airport 13.7% (HNL) to 28.6% (BWI); Month 13.6% (Oct) to 29.5% (Jul); Airline 11.7% (Republic) to 27.7% (Frontier); Day of week 17.7% (Tue) to 23.0% (Fri).",
+    "interpretation": "Time of day is the largest single lever for a traveller; the weekday matters least.",
     "alternatives": "Hour and airline are correlated (network carriers' schedules), ranges are marginal not causal.",
-    "uncertainty": "Ranges depend on the minimum-volume threshold used to exclude tiny groups.",
+    "uncertainty": "Ranges depend on the minimum-volume threshold used to exclude tiny groups (max(300 flights, 0.5% of the selection)).",
     "state": {
       "view": "causes",
       "f_m": "late"
@@ -86,14 +86,14 @@
     "id": "E7",
     "question": "Is winter the worst season for delays?",
     "expectation": "Winter will have more delays because of rain and storms; summer more because of holiday load.",
-    "observed": "Arriving 15+ min late: Jun-Aug 26.0% vs Dec-Feb 20.4%. Extreme-weather share of delay minutes: winter 8.1%, summer 5.4%.",
-    "interpretation": "Summer is worse overall; winter has a larger weather share. Partly confirmed.",
+    "observed": "Delay minutes per flight: summer (Jun-Aug) 19.5, winter (Dec-Feb) 14.3, fall 8.8. Arriving 15+ min late: summer 26.0%, winter 20.4%. Extreme-weather share of delay minutes: winter 8.1%, summer 5.4%.",
+    "interpretation": "Summer is worse overall; winter has a larger extreme-weather share. Partly confirmed.",
     "alternatives": "Summer thunderstorms are recorded mostly as NAS (normal weather), not as extreme weather.",
-    "uncertainty": "One year of data; December includes holiday peaks.",
+    "uncertainty": "One year of data; December 2024 and January-February 2024 are grouped as one winter.",
     "state": {
-      "view": "compare",
-      "m": "6-8",
-      "b_m": "1-2"
+      "view": "causes",
+      "c_by": "season",
+      "c_norm": "per_flight"
     }
   },
   {
@@ -113,7 +113,7 @@
     "id": "E9",
     "question": "Which airline is most reliable from Atlanta to New York LaGuardia in May-August?",
     "expectation": "User-observation task 1 (replaces the Rome-Budapest question, which the US data cannot answer).",
-    "observed": "NK: 11.5% late (n = 122); DL: 25.6% late (n = 1,570); WN: 30.7% late (n = 482); F9: 33.9% late (n = 244); B6: 35.2% late (n = 473)",
+    "observed": "Arriving 15+ min late, May-Aug 2024: Spirit 11.5% (n = 122); Delta 25.6% (n = 1,570); Southwest 30.7% (n = 482); Frontier 33.9% (n = 244); JetBlue 35.2% (n = 473).",
     "interpretation": "Answerable in seconds with the route planner and the month filter.",
     "alternatives": "Few airlines fly a given route; differences reflect schedules as well as airlines.",
     "uncertainty": "Route-level n can be small for minor carriers.",

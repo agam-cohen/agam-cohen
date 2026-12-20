@@ -9,33 +9,42 @@ import plotly.graph_objects as go
 import streamlit as st
 
 from . import state
-from .data import CAUSES, COORDS, DOW, MONTHS, NAMES, SEASON, SUMS, Slice, rates, total
+from .data import CAUSES, COORDS, DOW, MONTHS, NAMES, SEASON, SUMS, Slice, describe, rates, total
 from .theme import (CONFIG, A_COL, B_COL, BLUE, DIV, GREEN, GREY, INK, INK2, LIGHT, OI, ORANGE, PINK, SEQ, SKY, VERMILLION,
-                    badges, clicked_index, fmt_n, selected_points, show_pick, pct, question, show, style, task, wide)
+                    badges, cbar, clicked_index, fmt_n, hint, place_labels, selected_points, show_pick, pct, question,
+                    show, style, task, wide)
 
 CAUSE_COL = {"c_late_aircraft": BLUE, "c_carrier": ORANGE, "c_nas": GREEN, "c_weather": SKY, "c_security": PINK}
 MEASURES = {"late": ("% departing 15+ min late", 100, "%"), "cancel": ("% cancelled", 100, "%"),
             "avg_dep": ("Average departure delay (min)", 1, " min")}
 
 
-def n_badges(df: pd.DataFrame, unit: str) -> None:
-    """Sample size, exclusions and aggregation shown in every chart header."""
+def x10_tag() -> str:
+    return "×10 synthetic counts (stress test)" if st.session_state.get("x10") else ""
+
+
+def n_badges(df: pd.DataFrame, unit: str, note: str = "") -> None:
+    """Sample size, exclusions, aggregation unit and filter caveats shown in every chart header."""
     t = df[["flights", "cancelled", "dep_n", "arr_n"]].sum()
     badges(f"n = {fmt_n(t.flights)} flights",
-           f"{fmt_n(t.flights - t.dep_n)} cancelled / no departure time excluded from delay measures",
-           f"{fmt_n(t.dep_n - t.arr_n)} diverted / no arrival time excluded from arrival measures"
+           f"{fmt_n(t.flights - t.dep_n)} cancelled (no departure) excluded from delay measures",
+           f"{fmt_n(t.dep_n - t.arr_n)} diverted (no arrival) excluded from arrival measures"
            if t.dep_n > t.arr_n else "",
-           unit)
+           unit, note, x10_tag())
 
 
 # ============================================================================ SNOWBALL
 def snowball(D: dict, A: Slice) -> None:
     question("Does one late flight make the same airplane's next flights late too?")
     task("Discover", "trend of delay along each aircraft's sequence of flights in a day",
-         "5.2 M linked aircraft turns; a sequence pattern is invisible in a table")
+         "≈7 M departures ordered by aircraft and day; a sequence pattern is invisible in a table")
     legs_a = A.apply(D["legs"])
-    badges(f"n = {fmt_n(legs_a.n.sum())} departures linked by tail number",
-           "airport & hour filters not applicable (aircraft rotations)", "unit: share / mean per flight position")
+    base = total(A.apply(D["cube"], airport=False, hour=False))
+    badges(f"n = {fmt_n(legs_a.n.sum())} operated departures, ordered by tail number and day",
+           f"{fmt_n(base.flights - legs_a.n.sum())} cancelled flights excluded (no departure; all flights without a "
+           "tail number are cancelled ones)",
+           "airport & hour filters not applied: a rotation spans airports and hours",
+           "unit: share / mean per flight position (8 = 8th or later)", x10_tag())
     c1, c2 = st.columns(2)
     c1.radio("Measure", ["late", "avg"], key="s_metric", horizontal=True,
              format_func={"late": "% departing 15+ min late", "avg": "Average departure delay (min)"}.get)
@@ -75,12 +84,13 @@ def snowball(D: dict, A: Slice) -> None:
                                                    + "<br>n = %{customdata:,.0f} flights<extra></extra>"))
             fig.add_trace(go.Scatter(x=[s.index[-1]], y=[s.y.iloc[-1]], mode="markers", showlegend=False, hoverinfo="skip",
                                      marker=dict(size=22, color="rgba(0,0,0,0)", line=dict(color=col, width=3))))
-        style(fig, height=460, legend=dict(orientation="h", y=-0.22),
+        style(fig, height=460, legend=dict(orientation="h", y=-0.24, x=0),
               xaxis=dict(range=[0.6, 8.4], dtick=1, title="n-th flight of the same airplane that day (8 = 8 or more)"),
               yaxis=dict(range=[ylo * 1.1 if ylo < 0 else 0, ytop], title="% departing 15+ min late" if is_pct
                          else "Average departure delay (min)", ticksuffix="%" if is_pct else ""))
         return fig
 
+    hint("Play builds the lines flight by flight; the slider shows the first k flights; hover a point for its n.")
     p1, p2 = st.columns([1, 6])
     play = p1.button("▶ Play", **wide(st.button))
     p2.slider("Show flights up to #", 1, 8, key="s_upto", label_visibility="collapsed")
@@ -97,8 +107,10 @@ def snowball(D: dict, A: Slice) -> None:
     task("Identify", "relationship between arrival delay, scheduled ground time and the next departure",
          "two binned variables × outcome = a matrix")
     pr = A.apply(D["propagation"])
-    badges(f"n = {fmt_n(pr.n.sum())} aircraft turns (same airport, positive scheduled ground time)",
-           "unit: share of next departures / mean minutes")
+    badges(f"n = {fmt_n(pr.n.sum())} aircraft turns",
+           "turn = previous flight of the plane landed at this airport the same day, positive scheduled ground time",
+           "turns where either flight has no delay time (cancelled / diverted) excluded: 52,384 of 5,156,478 in 2024",
+           "airport & hour filters not applied", "unit: share of next departures / mean minutes per turn", x10_tag())
     st.radio("Colour shows", ["late", "absorbed"], key="p_metric", horizontal=True,
              format_func={"late": "% of next flights departing 15+ min late",
                           "absorbed": "Minutes of delay absorbed on the ground"}.get)
@@ -117,10 +129,12 @@ def snowball(D: dict, A: Slice) -> None:
                                text=txt, texttemplate="%{text}", customdata=nn.values,
                                hovertemplate="landed %{y} · %{x} min on the ground<br>%{z:.1f}" + unit
                                              + "<br>n = %{customdata:,.0f} turns<extra></extra>",
-                               colorbar=dict(title=unit.strip())))
+                               colorbar=cbar("% next flights<br>15+ min late" if late_mode else "minutes absorbed<br>per turn",
+                                             "%" if late_mode else "")))
     style(fig, height=430, xaxis=dict(title="Scheduled time on the ground before the next departure (min)", type="category",
                                       showgrid=False),
           yaxis=dict(title="Previous landing", type="category", showgrid=False, autorange="reversed"))
+    hint("Hover a cell for its value and number of turns.")
     show(fig, key="prop_hm")
 
     st.divider()
@@ -130,20 +144,30 @@ def snowball(D: dict, A: Slice) -> None:
     ex = ex[ex["carrier"].isin(A.car)]
     first_dep = ex.groupby(["tail", "date"])["dep_delay"].transform("first")
     g1, g2, g3 = st.columns([2, 4, 1])
-    kind = g1.radio("Day type", ["Late first flight", "On-time first flight"])
-    pool = ex[(first_dep >= 45) if kind.startswith("Late") else (first_dep < 45)][["tail", "date", "carrier"]]
+    g1.radio("Day type", ["late", "ontime"], key="g_kind",
+             format_func={"late": "First flight 45+ min late", "ontime": "First flight on time"}.get)
+    late_k = st.session_state.g_kind == "late"
+    pool = ex[(first_dep >= 45) if late_k else (first_dep < 45)][["tail", "date", "carrier"]]
     pool = pool.drop_duplicates().reset_index(drop=True)
-    badges(f"{len(pool)} example aircraft-days (random sample of 500 stored in the repo)", "pale = timetable, solid = actual")
+    badges(f"{len(pool)} example aircraft-days for the selected airlines (fixed random sample of 500 aircraft-days "
+           "with 4+ flights, stored in the repo; not scaled in the stress test)", "pale = timetable, solid = actual",
+           "airport, month, day & hour filters not applied")
     if not len(pool):
         st.info("No example aircraft for the selected airlines.")
         return
-    labels = [f"{pool.at[i, 'date']} · {NAMES.get(pool.at[i, 'carrier'], pool.at[i, 'carrier'])} · {pool.at[i, 'tail']}"
-              for i in range(len(pool))]
-    if g3.button("🎲 Random", **wide(st.button)):
-        st.session_state["plane"] = int(np.random.randint(len(pool)))
-    idx = min(int(st.session_state.get("plane", 0)), len(pool) - 1)
-    sel = g2.selectbox("Date · airline · aircraft", range(len(pool)), index=idx, format_func=lambda i: labels[i])
-    day = ex[(ex["tail"] == pool.at[sel, "tail"]) & (ex["date"] == pool.at[sel, "date"])].sort_values("leg")
+    keys = [f"{pool.at[i, 'tail']}|{pool.at[i, 'date']}" for i in range(len(pool))]
+    lab = {k: f"{pool.at[i, 'date']} · {NAMES.get(pool.at[i, 'carrier'], pool.at[i, 'carrier'])} · {pool.at[i, 'tail']}"
+           for i, k in enumerate(keys)}
+    if st.session_state.get("plane") not in lab:
+        st.session_state["plane"] = keys[0]
+
+    def _random() -> None:
+        st.session_state["plane"] = keys[int(np.random.randint(len(keys)))]
+
+    g3.button("🎲 Random", on_click=_random, **wide(st.button))
+    g2.selectbox("Date · airline · aircraft", keys, key="plane", format_func=lab.get)
+    tail_, date_ = st.session_state.plane.split("|")
+    day = ex[(ex["tail"] == tail_) & (ex["date"].astype(str) == date_)].sort_values("leg")
     fig, shown = go.Figure(), set()
     for _, r in day.iterrows():
         yl = f"{int(r['leg'])}. {r['origin']} → {r['dest']}"
@@ -215,28 +239,49 @@ def reliability(cube: pd.DataFrame, TOT: pd.Series) -> None:
     def _pick(i: int) -> None:
         if i < len(order):
             st.session_state["hl"] = order[i]
+
+    xs, ys = (cr[xcol] * xm).to_numpy(float), (cr[ycol] * 100).to_numpy(float)
+    size = 14 + 46 * np.sqrt(cr.flights / cr.flights.max()).to_numpy(float)
+    xspan = max(xs.max() - xs.min(), 1e-9)
+    x0, x1 = xs.min() - 0.12 * xspan, xs.max() + 0.12 * xspan
+    y1 = ys.max() * 1.18 if ys.max() > 0 else 1
+    # label placement in screen pixels of the plot area (assumed ~820 x 440 px at the default layout)
+    W, H = 820.0, 440.0
+    pxs, pys = (xs - x0) / (x1 - x0) * W, H - ys / y1 * H
+    names = [NAMES.get(c, c) for c in cr.index]
+    offs = place_labels(list(pxs), list(pys), list(size / 2), names, W, H)
     fig = go.Figure(go.Scatter(
-        x=cr[xcol] * xm, y=cr[ycol] * 100, mode="markers+text", text=[NAMES.get(c, c) for c in cr.index],
-        textposition="top center", textfont=dict(color=INK),
-        marker=dict(size=14 + 46 * np.sqrt(cr.flights / cr.flights.max()),
+        x=xs, y=ys, mode="markers", text=names,
+        marker=dict(size=size,
                     color=(cr[ccol] * cm) if ccol != "none" else BLUE, colorscale=SEQ if ccol != "none" else None,
-                    showscale=ccol != "none", colorbar=dict(title=COPT[ccol][0]) if ccol != "none" else None,
+                    showscale=ccol != "none",
+                    colorbar=cbar(COPT[ccol][0].replace(" (", "<br>("), "%" if cm == 100 else "") if ccol != "none" else None,
                     line=dict(color=[VERMILLION if c == hl else "white" for c in cr.index],
                               width=[4 if c == hl else 1.5 for c in cr.index]), opacity=0.9),
         customdata=np.c_[cr.flights, cr.avg_arr, cr.cancel * 100, cr.arr_ge15 * 100],
         hovertemplate="<b>%{text}</b><br>n = %{customdata[0]:,.0f} flights<br>arrived " + str(thr)
                       + "+ min late: %{y:.1f}%<br>arrived 15+ min late: %{customdata[3]:.1f}%"
                       "<br>average arrival delay: %{customdata[1]:.1f} min<br>cancelled: %{customdata[2]:.2f}%<extra></extra>"))
+    for i, (dx, dy) in enumerate(offs):
+        far = (dx * dx + dy * dy) ** 0.5 > size[i] / 2 + 20
+        fig.add_annotation(x=xs[i], y=ys[i], text=f"<b>{names[i]}</b>" if cr.index[i] == hl else names[i],
+                           ax=dx, ay=dy, showarrow=True, arrowhead=0, arrowwidth=1,
+                           arrowcolor=GREY if far else "rgba(0,0,0,0)", standoff=size[i] / 2,
+                           font=dict(size=12, color=VERMILLION if cr.index[i] == hl else INK),
+                           bgcolor="rgba(255,255,255,0.75)")
     fig.add_hline(y=TOT[ycol] * 100, line=dict(color=GREY, dash="dot"), annotation_text="all selected airlines",
-                  annotation_position="bottom right", annotation_font_color=INK2)
+                  annotation_position="top left", annotation_font_color=INK2)
     fig.add_vline(x=TOT[xcol] * xm, line=dict(color=GREY, dash="dot"))
-    style(fig, height=540, xaxis=dict(title=XOPT[xcol][0]), yaxis=dict(title=f"Arrived {thr}+ minutes late (%)",
-                                                                       ticksuffix="%", rangemode="tozero"))
+    style(fig, height=540, xaxis=dict(title=XOPT[xcol][0], range=[x0, x1]),
+          yaxis=dict(title=f"Arrived {thr}+ minutes late (%)", ticksuffix="%", range=[0, y1]))
+    hint("Click a bubble (or use the list) to highlight an airline in both charts · bubble area = flights operated · "
+         "dotted lines = all selected airlines.")
     show_pick(fig, "rel", _pick)
 
     st.divider()
     question("Same airlines, two rankings")
     task("Compare", "rank order of airlines under two measures", "rank changes are visible as crossing lines")
+    badges(f"{len(cr)} airlines with 200+ flights in the selection", "rank 1 = best on that measure", x10_tag())
     b1, b2 = st.columns(2)
     b1.selectbox("Left ranking (1 = best)", list(RANKS), key="rk_l", format_func=lambda k: RANKS[k][0])
     b2.selectbox("Right ranking (1 = best)", list(RANKS), key="rk_r", format_func=lambda k: RANKS[k][0])
@@ -254,7 +299,8 @@ def reliability(cube: pd.DataFrame, TOT: pd.Series) -> None:
                                  marker=dict(size=11, color=col), showlegend=False,
                                  textfont=dict(color=INK if (moved or c == hl) else INK2),
                                  hovertemplate=f"{NAMES.get(c, c)}: #{rl[c]} → #{rr[c]}<extra></extra>"))
-    style(fig, height=560, margin=dict(l=40, r=40, t=30, b=40),
+    hint("Orange line = airline moves 3+ ranks between the two measures · red = highlighted airline · hover a line.")
+    style(fig, height=max(320, 34 * len(cr) + 70), margin=dict(l=40, r=40, t=30, b=20),
           yaxis=dict(range=[len(cr) + 0.6, 0.4], dtick=1, title="Rank", showgrid=False),
           xaxis=dict(showgrid=False, type="category", range=[-0.75, 1.75], side="top"))
     show(fig, key="slope")
@@ -290,14 +336,16 @@ def when(cube: pd.DataFrame, TOT: pd.Series, AIRPORTS: list) -> None:
     nz = hm.pivot(index=rk, columns="dep_hour", values="flights").reindex(index=ridx, columns=zz.columns)
     xlab = [f"{h:02d}:00" for h in zz.columns]
     fig = go.Figure(go.Heatmap(z=zz.values * mul, x=xlab, y=rlab, colorscale=SEQ, xgap=1.5, ygap=1.5, hoverinfo="skip",
-                               colorbar=dict(title=lab_m.replace("% ", "%<br>").split(" (")[0])))
+                               colorbar=cbar({"late": "% departing<br>15+ min late", "cancel": "% cancelled",
+                                              "avg_dep": "average departure<br>delay (min)"}[mk],
+                                             "%" if mul == 100 else "")))
     gx, gy = np.meshgrid(range(len(xlab)), range(len(rlab)))
     fig.add_trace(go.Scatter(x=[xlab[i] for i in gx.ravel()], y=[rlab[j] for j in gy.ravel()], mode="markers",
                              marker=dict(size=22, symbol="square", color="rgba(0,0,0,0)"), showlegend=False,
                              customdata=np.c_[(zz.values * mul).ravel(), nz.values.ravel()],
                              hovertemplate="%{y} · %{x}<br>" + lab_m + ": %{customdata[0]:.1f}"
                                            "<br>n = %{customdata[1]:,.0f} flights<extra></extra>"))
-    st.caption("Click a cell to see its numbers.")
+    hint("Click a cell for its numbers and the best airline in that slot · hover for n.")
     style(fig, height=max(380, 26 * len(ridx) + 120), xaxis=dict(title="Scheduled departure hour", showgrid=False),
           yaxis=dict(showgrid=False, autorange="reversed", type="category"))
     cols_ = list(zz.columns)
@@ -368,7 +416,7 @@ def causes(cube: pd.DataFrame, D: dict, A: Slice, AIRPORTS: list) -> None:
             y, fmt = g[c_] / 60, ": %{y:,.0f} hours"
         fig.add_trace(go.Bar(x=xl, y=y, name=nm, marker=dict(color=CAUSE_COL[c_], line=dict(color="white", width=0.8)),
                              hovertemplate="%{x} · " + nm + fmt + "<extra></extra>"))
-    st.caption("Click a cause in the legend to hide it.")
+    hint("Click a cause in the legend to hide it · hover a segment for its value.")
     style(fig, barmode="stack", height=480, legend=dict(orientation="h", y=1.15),
           yaxis=dict(title={"share": "% of delay minutes", "per_flight": "Delay minutes per flight",
                             "hours": "Total delay (hours)"}[norm], ticksuffix="%" if norm == "share" else ""),
@@ -381,7 +429,7 @@ def causes(cube: pd.DataFrame, D: dict, A: Slice, AIRPORTS: list) -> None:
     st.radio("Risk measure", list(MEASURES), key="f_m", horizontal=True, format_func=lambda k: MEASURES[k][0])
     fk = st.session_state.f_m
     lab_m, fmul, unit = MEASURES[fk]
-    badges("values with < max(300 flights, 0.5% of the selection) excluded", "unit: " + lab_m)
+    n_badges(cube, "unit: " + lab_m, "values with < max(300 flights, 0.5% of the selection) excluded")
     rows = []
     for fname, col, fmt in [("Departure hour", "dep_hour", lambda v: f"{int(v):02d}:00"),
                             ("Month", "month", lambda v: MONTHS[int(v) - 1]),
@@ -418,8 +466,11 @@ def causes(cube: pd.DataFrame, D: dict, A: Slice, AIRPORTS: list) -> None:
     if A.ap in set(wd.origin.unique()):
         wd = wd[wd.origin == A.ap]
     wc = wd.groupby("condition")[["flights", "cancelled", "dep_n", "dep15", "dep_sum"]].sum()
-    badges(f"n = {fmt_n(wc.flights.sum())} departures from ATL DFW ORD DEN CLT LAX PHX LAS MCO LGA",
-           "weather = most severe ASOS observation in the departure hour (local time)")
+    badges(f"n = {fmt_n(wc.flights.sum())} flights from ATL DFW ORD DEN CLT LAX PHX LAS MCO LGA"
+           + (f" (only {A.ap})" if A.ap in set(D["weather"].origin.unique()) else ""),
+           "weather = most severe ASOS observation in the departure hour (local time)",
+           "hour filter not applied (table has no hour dimension); airport filter applies only to these 10",
+           "cancelled flights counted in % cancelled, excluded from delay measures", x10_tag())
     if not len(wc):
         return
     wc["late"] = wc.dep15 / wc.dep_n.replace(0, np.nan) * 100
@@ -439,6 +490,7 @@ def causes(cube: pd.DataFrame, D: dict, A: Slice, AIRPORTS: list) -> None:
                      tickvals=[0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 50, 100],
                      ticktext=["0.1%", "0.2%", "0.5%", "1%", "2%", "5%", "10%", "20%", "50%", "100%"]),
           yaxis=dict(title=MEASURES[yk][0], ticksuffix="%" if yk != "avg_dep" else "", rangemode="tozero"))
+    hint("Bubble area = flights · horizontal axis is logarithmic · hover for n.")
     show(fig, key="wx")
 
 
@@ -452,18 +504,30 @@ def airports(D: dict, A: Slice, CUBE: pd.DataFrame) -> None:
     base = A.apply(CUBE, airport=False)
     apd = rates(base[base.origin40.isin(list(COORDS))].groupby("origin40")[SUMS].sum())
     apd = apd[apd.flights >= 100]
-    n_badges(base[base.origin40.isin(list(COORDS))], "airport filter not applied here (shows all 40)")
+    n_badges(base[base.origin40.isin(list(COORDS))], "unit: departing flights per airport",
+             "40 busiest airports; airport filter not applied here (all 40 shown)")
     if len(apd):
+        # label an airport only if no busier labelled airport is within ~1.8 degrees (avoids NYC / DC clusters)
+        labelled = []
+        for a in apd.sort_values("flights", ascending=False).index:
+            la, lo = COORDS[a]
+            if all((la - COORDS[b][0]) ** 2 + (lo - COORDS[b][1]) ** 2 > 1.8 ** 2 for b in labelled):
+                labelled.append(a)
         fig = go.Figure(go.Scattergeo(
-            lat=[COORDS[a][0] for a in apd.index], lon=[COORDS[a][1] for a in apd.index], text=apd.index,
+            lat=[COORDS[a][0] for a in apd.index], lon=[COORDS[a][1] for a in apd.index],
+            text=[a if a in labelled else "" for a in apd.index], hovertext=list(apd.index),
             mode="markers+text", textposition="top center", textfont=dict(size=10, color=INK),
             marker=dict(size=8 + 34 * np.sqrt(apd.flights / apd.flights.max()), color=apd[ak] * amul, colorscale=SEQ,
-                        line=dict(color="white", width=1), opacity=0.9, colorbar=dict(title=lab_m.split(" (")[0])),
+                        line=dict(color="white", width=1), opacity=0.9,
+                        colorbar=cbar({"late": "% departing<br>15+ min late", "cancel": "% cancelled",
+                                       "avg_dep": "average departure<br>delay (min)"}[ak], "%" if amul == 100 else "")),
             customdata=np.c_[apd.flights, apd.late * 100, apd.cancel * 100, apd.avg_dep],
-            hovertemplate="<b>%{text}</b><br>n = %{customdata[0]:,.0f} flights<br>15+ min late: %{customdata[1]:.1f}%"
+            hovertemplate="<b>%{hovertext}</b><br>n = %{customdata[0]:,.0f} flights<br>15+ min late: %{customdata[1]:.1f}%"
                           "<br>cancelled: %{customdata[2]:.2f}%<br>average delay: %{customdata[3]:.1f} min<extra></extra>"))
         fig.update_geos(scope="usa", showland=True, landcolor="#f3f4f6", showlakes=False, subunitcolor="#d7dbe0")
         fig.update_layout(height=520, margin=dict(l=0, r=0, t=10, b=0), font=dict(family="Inter, Arial, sans-serif"))
+        hint("Hover any airport for its numbers (labels hidden where airports overlap, e.g. NYC, DC) · "
+             "bubble area = flights · map zoom by scrolling is off.")
         show(fig, key="map")
 
     st.divider()
@@ -490,7 +554,9 @@ def airports(D: dict, A: Slice, CUBE: pd.DataFrame) -> None:
     rd = rt[(rt.origin == o) & (rt.dest == d_)]
     rr = rates(rd.groupby("carrier")[SUMS].sum())
     rr = rr[rr.flights >= 10].sort_values(rk_)
-    n_badges(rd, "airlines with < 10 flights on the route hidden; airport & hour filters not applied")
+    n_badges(rd, "unit: flights on this route per airline",
+             "routes = 300 busiest origin–destination pairs; airlines with < 10 flights hidden; "
+             "airport & hour filters not applied")
     if not len(rr):
         st.info("No flights on this route for the current filters.")
         return
@@ -522,25 +588,26 @@ def calendar(D: dict, A: Slice) -> None:
     u2.selectbox("Airlines", opts, key="cal_who", format_func=lambda c: "All selected airlines" if c == "all" else NAMES.get(c, c))
     who = st.session_state.cal_who
     dl0 = D["daily"][D["daily"].carrier.isin(A.car if who == "all" else [who])]
-    badges(f"n = {fmt_n(dl0.flights.sum())} flights", "only the airline filter applies (whole year shown)", "unit: one day")
+    badges(f"n = {fmt_n(dl0.flights.sum())} flights", "only the airline filter applies (whole year shown)",
+           "unit: one day", x10_tag())
     dl = dl0.groupby("date")[["flights", "cancelled", "dep_n", "dep15"]].sum().reindex(pd.date_range("2024-01-01", "2024-12-31"))
     um = st.session_state.cal_m
     if um == "z":
         r_ = dl.dep15 / dl.dep_n
         dl["v"] = (r_ - r_.mean()) / r_.std()
-        cs, zmid, suf, cbt = DIV, 0, "", "std. dev."
+        cs, zmid, suf, cbt = DIV, 0, "", "% late vs this<br>selection's mean<br>(std. dev.)"
     else:
         dl["v"] = (dl.cancelled / dl.flights if um == "cancel" else dl.dep15 / dl.dep_n) * 100
-        cs, zmid, suf, cbt = SEQ, None, "%", "% cancelled" if um == "cancel" else "% late"
+        cs, zmid, suf, cbt = SEQ, None, "%", "% cancelled" if um == "cancel" else "% departing<br>15+ min late"
     wk = ((dl.index - pd.Timestamp("2023-12-31")).days // 7)
     dw = (dl.index.dayofweek + 1) % 7
     fig = go.Figure(go.Heatmap(x=wk, y=dw, z=dl.v, colorscale=cs, zmid=zmid, xgap=2, ygap=2, hoverinfo="skip",
-                               colorbar=dict(title=cbt, ticksuffix=suf)))
+                               colorbar=cbar(cbt, suf)))
     fig.add_trace(go.Scatter(x=wk, y=dw, mode="markers", marker=dict(size=14, symbol="square", color="rgba(0,0,0,0)"),
                              showlegend=False, customdata=np.c_[dl.index.strftime("%a %d %b %Y"), dl.v.round(1), dl.flights.fillna(0)],
                              hovertemplate="%{customdata[0]}<br>%{customdata[1]}" + suf + "<br>n = %{customdata[2]:,.0f} flights<extra></extra>"))
     mt = [((pd.Timestamp(2024, m, 1) - pd.Timestamp("2023-12-31")).days // 7) for m in range(1, 13)]
-    st.caption("Click a day to compare airlines on that day.")
+    hint("Click a day to compare airlines on that day (below) · hover for the date and n.")
     style(fig, height=300, margin=dict(l=55, r=25, t=20, b=40), xaxis=dict(tickvals=mt, ticktext=MONTHS, showgrid=False),
           yaxis=dict(tickvals=list(range(7)), ticktext=["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"],
                      autorange="reversed", showgrid=False))
@@ -564,6 +631,8 @@ def calendar(D: dict, A: Slice) -> None:
         fig.add_trace(go.Bar(y=[NAMES.get(c, c) for c in one.carrier], x=one.c, orientation="h", name="Cancelled",
                              marker=dict(color=VERMILLION), customdata=one.flights,
                              hovertemplate="%{y}: %{x:.1f}% cancelled<br>n = %{customdata:,.0f} flights<extra></extra>"))
+        badges(f"n = {fmt_n(one.flights.sum())} flights on {day:%d %b %Y}", "unit: % of each airline's flights that day",
+               x10_tag())
         style(fig, height=max(340, 38 * len(one) + 140), barmode="group", title=f"{day:%A %d %B %Y}",
               xaxis=dict(ticksuffix="%", title="% of that airline's flights that day"),
               legend=dict(orientation="h", y=-0.12, yanchor="top"), margin=dict(l=90, r=25, t=50, b=90))
@@ -590,6 +659,11 @@ def compare(D: dict, A: Slice, B: Slice, CUBE: pd.DataFrame) -> None:
         return
     ca, cb = A.apply(CUBE), B.apply(CUBE)
     ta, tb = total(ca), total(cb)
+    st.markdown(f"<div class='filters'><b style='color:{A_COL}'>A</b> = {describe(A)} · n = {fmt_n(ta.flights)}<br>"
+                f"<b style='color:{B_COL}'>B</b> = {describe(B)} · n = {fmt_n(tb.flights)}</div>", unsafe_allow_html=True)
+    badges("delay measures exclude cancelled flights; arrival measures also exclude diverted flights",
+           "hour curve: hours with < 30 flights hidden", "snowball curve: airport & hour filters not applied",
+           "causes: share of delay minutes of flights arriving 15+ min late", x10_tag())
     rows = [("Flights (n)", ta.flights, tb.flights, "n"), ("Departed 15+ min late", ta.late, tb.late, "p"),
             ("Arrived 15+ min late", ta.arr_ge15, tb.arr_ge15, "p"), ("Arrived 60+ min late", ta.arr_ge60, tb.arr_ge60, "p"),
             ("Cancelled", ta.cancel, tb.cancel, "p2"), ("Average departure delay (min)", ta.avg_dep, tb.avg_dep, "m")]

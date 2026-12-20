@@ -46,8 +46,9 @@ def _downcast(df: pd.DataFrame) -> pd.DataFrame:
     return df
 
 
-@st.cache_data(show_spinner="Loading 7 million flights (pre-aggregated)...")
+@st.cache_resource(show_spinner="Loading 7 million flights (pre-aggregated)...")
 def load() -> dict:
+    """Shared, read-only tables (cache_resource: no copy per rerun; views never modify them in place)."""
     d = {n: _downcast(pd.read_csv(AGG / f"{n}.csv.gz", dtype={"tail": str})) for n in TABLES}
     for v in d.values():
         if "carrier" in v:
@@ -59,12 +60,25 @@ def load() -> dict:
     return d
 
 
-@st.cache_data(show_spinner="Building the 10× stress-test cube...")
-def stress_cube(_cube: pd.DataFrame, factor: int = 10) -> pd.DataFrame:
-    """10 synthetic replicas of the real hourly cube (same schema, labelled by `replica`).
-    Rates are unchanged by construction; only volume grows. See scripts/scale_10x.py."""
-    out = pd.concat([_cube.assign(replica=np.int8(r)) for r in range(factor)], ignore_index=True)
+STRESS_FACTOR = 10
+NOT_SCALED = ("aircraft_days",)  # 500 example aircraft-days for the timeline: examples, not volume
+
+
+def replicate(df: pd.DataFrame, factor: int = STRESS_FACTOR) -> pd.DataFrame:
+    """`factor` synthetic replicas of an additive table (same schema, labelled by `replica`).
+    Rates are unchanged by construction; counts and row volume grow `factor`x. See scripts/scale_10x.py."""
+    return pd.concat([df.assign(replica=np.int8(r)) for r in range(factor)], ignore_index=True)
+
+
+@st.cache_resource(show_spinner="Building the 10× stress-test tables...")
+def stress_tables(_d: dict) -> dict:
+    """Every aggregate table the views read, replicated 10x (except the example aircraft-days)."""
+    out = {k: (v if k in NOT_SCALED or k == "quality" else replicate(v)) for k, v in _d.items()}
     return out
+
+
+def rows_in_memory(d: dict) -> int:
+    return sum(len(v) for k, v in d.items() if k != "quality")
 
 
 @dataclass
@@ -107,3 +121,15 @@ def rates(g: pd.DataFrame) -> pd.DataFrame:
 
 def total(df: pd.DataFrame) -> pd.Series:
     return rates(df[SUMS].sum().to_frame().T).iloc[0]
+
+
+def describe(sl: Slice, n_all_carriers: int = 15) -> str:
+    """Human-readable summary of a slice's active filters (shown above the charts and in the comparator)."""
+    car = (f"all {n_all_carriers} airlines" if len(sl.car) >= n_all_carriers
+           else ", ".join(NAMES.get(c, c) for c in sl.car) if len(sl.car) <= 4 else f"{len(sl.car)} airlines")
+    ap = "all airports" if not sl.ap else ("smaller airports" if sl.ap == "Other" else sl.ap)
+    mo = "Jan–Dec" if tuple(sl.mo) == (1, 12) else (MONTHS[sl.mo[0] - 1] if sl.mo[0] == sl.mo[1]
+                                                     else f"{MONTHS[sl.mo[0] - 1]}–{MONTHS[sl.mo[1] - 1]}")
+    dw = "all days" if len(sl.dows) == 7 else ", ".join(DOW[d][:3] for d in sorted(sl.dows))
+    hr = "all hours" if tuple(sl.hrs) == (0, 23) else f"{sl.hrs[0]:02d}:00–{sl.hrs[1]:02d}:59"
+    return f"{car} · {ap} · {mo} · {dw} · {hr}"

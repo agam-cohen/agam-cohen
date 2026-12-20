@@ -17,7 +17,7 @@ T0 = time.perf_counter()
 st.set_page_config(page_title="US Flight Delays 2024", page_icon="✈️", layout="wide")
 
 from dashboard import state, views  # noqa: E402
-from dashboard.data import DOW, MONTHS, NAMES, Slice, load, stress_cube, total  # noqa: E402
+from dashboard.data import DOW, MONTHS, NAMES, Slice, describe, load, rows_in_memory, stress_tables, total  # noqa: E402
 from dashboard.state import Field  # noqa: E402
 from dashboard.theme import CSS, fmt_n, pct, wide  # noqa: E402
 
@@ -34,20 +34,32 @@ VIEWS = {"snowball": "❄️ Snowball effect", "reliability": "🏆 Airline reli
 EPISODES = json.loads((Path(__file__).parent / "data" / "episodes.json").read_text(encoding="utf-8"))
 
 sub = lambda opts: (lambda v: set(v) <= set(opts) and len(v) > 0)  # noqa: E731
+one = lambda *opts: (lambda v: v in opts)  # noqa: E731
+rng = lambda lo, hi: (lambda v: lo <= v[0] <= v[1] <= hi)  # noqa: E731
+MEAS = tuple(views.MEASURES)
+# Every field is validated: an edited or stale link falls back to the default instead of drifting or crashing.
 state.register({
-    "view": Field("str", "snowball", lambda v: v in VIEWS),
-    "car": Field("list_str", ALL_CAR, sub(ALL_CAR)), "ap": Field("str", "All airports", lambda v: v in AP_OPTS),
-    "m": Field("range", (1, 12)), "dow": Field("list_int", list(DOW), sub(list(DOW))), "h": Field("range", (0, 23)),
-    "x10": Field("bool", False),
-    "s_metric": Field("str", "late"), "s_split": Field("str", "all"), "s_upto": Field("int", 8), "p_metric": Field("str", "late"),
-    "rel_x": Field("str", "avg_arr"), "rel_thr": Field("int", 15), "rel_c": Field("str", "cancel"), "hl": Field("str", ""),
-    "rk_l": Field("str", "avg_arr"), "rk_r": Field("str", "arr_ge15"),
-    "w_rows": Field("str", "dow"), "w_m": Field("str", "late"), "w_cell": Field("str", ""),
-    "c_by": Field("str", "dep_hour"), "c_norm": Field("str", "share"), "f_m": Field("str", "late"), "wx_y": Field("str", "late"),
-    "map_m": Field("str", "late"), "r_o": Field("str", "ATL"), "r_d": Field("str", "LGA"), "r_m": Field("str", "arr_ge15"),
-    "cal_m": Field("str", "cancel"), "cal_who": Field("str", "all"), "cal_day": Field("str", "2024-07-19"),
-    "b_car": Field("list_str", ALL_CAR, sub(ALL_CAR)), "b_ap": Field("str", "All airports", lambda v: v in AP_OPTS),
-    "b_m": Field("range", (6, 8)), "b_dow": Field("list_int", list(DOW), sub(list(DOW))), "b_h": Field("range", (0, 23)),
+    "view": Field("str", "snowball", one(*VIEWS)),
+    "car": Field("list_str", ALL_CAR, sub(ALL_CAR)), "ap": Field("str", "All airports", one(*AP_OPTS)),
+    "m": Field("range", (1, 12), rng(1, 12)), "dow": Field("list_int", list(DOW), sub(list(DOW))),
+    "h": Field("range", (0, 23), rng(0, 23)), "x10": Field("bool", False),
+    "s_metric": Field("str", "late", one("late", "avg")), "s_split": Field("str", "all", one("all", "first", "airline")),
+    "s_upto": Field("int", 8, lambda v: 1 <= v <= 8), "p_metric": Field("str", "late", one("late", "absorbed")),
+    "g_kind": Field("str", "late", one("late", "ontime")), "plane": Field("str", ""),
+    "rel_x": Field("str", "avg_arr", one(*views.XOPT)), "rel_thr": Field("int", 15, one(15, 30, 60, 120, 180)),
+    "rel_c": Field("str", "cancel", one(*views.COPT)), "hl": Field("str", "", one("", *ALL_CAR)),
+    "rk_l": Field("str", "avg_arr", one(*views.RANKS)), "rk_r": Field("str", "arr_ge15", one(*views.RANKS)),
+    "w_rows": Field("str", "dow", one("dow", "month", "carrier", "origin40")), "w_m": Field("str", "late", one(*MEAS)),
+    "w_cell": Field("str", ""),
+    "c_by": Field("str", "dep_hour", one("dep_hour", "month", "season", "dow", "carrier", "origin40")),
+    "c_norm": Field("str", "share", one("share", "per_flight", "hours")), "f_m": Field("str", "late", one(*MEAS)),
+    "wx_y": Field("str", "late", one(*MEAS)), "map_m": Field("str", "late", one(*MEAS)),
+    "r_o": Field("str", "ATL"), "r_d": Field("str", "LGA"), "r_m": Field("str", "arr_ge15", one("arr_ge15", "cancel", "avg_arr")),
+    "cal_m": Field("str", "cancel", one("cancel", "late", "z")), "cal_who": Field("str", "all", one("all", *ALL_CAR)),
+    "cal_day": Field("str", "2024-07-19", lambda v: "2024-01-01" <= v <= "2024-12-31" and len(v) == 10),
+    "b_car": Field("list_str", ALL_CAR, sub(ALL_CAR)), "b_ap": Field("str", "All airports", one(*AP_OPTS)),
+    "b_m": Field("range", (6, 8), rng(1, 12)), "b_dow": Field("list_int", list(DOW), sub(list(DOW))),
+    "b_h": Field("range", (0, 23), rng(0, 23)),
     "ep": Field("str", ""),
 })
 state.init()
@@ -64,7 +76,9 @@ with st.sidebar:
     c1.button("↺ Reset view", on_click=state.reset, **wide(st.button))
     share = c2.popover("🔗 Copy link", **wide(st.popover)) if hasattr(st, "popover") else st.expander("🔗 Copy link")
     st.divider()
-    st.toggle("10× stress test", key="x10", help="Runs every view on 10 synthetic replicas of the real rows.")
+    st.toggle("10× stress test", key="x10",
+              help="Every view reads 10 synthetic replicas of every aggregate table (rates unchanged, counts ×10). "
+                   "Only the 500 example aircraft-days of the timeline stay 1×. See docs/benchmark-10x.md.")
     st.toggle("Analytical episodes", key="_show_ep", value=bool(st.session_state.get("ep")))
     perf = st.empty()
     st.caption("Source: U.S. DOT Bureau of Transportation Statistics, Jan–Dec 2024 · weather: ASOS / Iowa Environmental Mesonet")
@@ -81,7 +95,8 @@ if not ss.car or not ss.dow:
     st.stop()
 A = to_slice(ss.car, ss.ap, ss.m, ss.dow, ss.h)
 B = to_slice(ss.b_car, ss.b_ap, ss.b_m, ss.b_dow, ss.b_h)
-CUBE = stress_cube(REAL) if ss.x10 else REAL
+DV = stress_tables(D) if ss.x10 else D   # the tables every view reads (10x replicas in stress mode)
+CUBE = DV["cube"]
 cube = A.apply(CUBE)
 TOT = total(cube)
 
@@ -91,6 +106,8 @@ k[0].metric("Flights (filtered)", fmt_n(TOT.flights))
 k[1].metric("Departed 15+ min late", pct(TOT.late, 1))
 k[2].metric("Cancelled", pct(TOT.cancel, 2))
 k[3].metric("Average departure delay", f"{TOT.avg_dep:.1f} min")
+st.markdown(f"<div class='filters'><b>Active filters (slice A):</b> {describe(A, len(ALL_CAR))}"
+            + (" · <b>10× stress test</b>" if ss.x10 else "") + "</div>", unsafe_allow_html=True)
 
 # ------------------------------------------------------------------ episodes (toggleable annotation layer)
 if ss.get("_show_ep"):
@@ -113,28 +130,31 @@ if ss.view not in VIEWS:
     ss.view = "snowball"
 st.radio("View", list(VIEWS), key="view", format_func=VIEWS.get, horizontal=True, label_visibility="collapsed")
 if ss.x10:
-    st.info(f"10× stress test: every view runs on {fmt_n(len(CUBE))} cube rows (10 synthetic replicas of the "
-            f"{fmt_n(len(REAL))} real rows). Counts are ×10; rates are unchanged by construction.")
+    st.info(f"10× stress test: every view reads 10 synthetic replicas of every aggregate table — "
+            f"{fmt_n(rows_in_memory(DV))} rows instead of {fmt_n(rows_in_memory(D))} (hourly cube: {fmt_n(len(CUBE))}). "
+            "Counts (n, flights) are ×10; rates and averages are unchanged by construction. Only the 500 example "
+            "aircraft-days in the timeline stay 1×. Not tested here: 70.8 M raw flight rows (see docs/benchmark-10x.md).")
 
 v = ss.view
 if v == "snowball":
-    views.snowball(D, A)
+    views.snowball(DV, A)
 elif v == "reliability":
     views.reliability(cube, TOT)
 elif v == "when":
     views.when(cube, TOT, AIRPORTS)
 elif v == "causes":
-    views.causes(cube, D, A, AIRPORTS)
+    views.causes(cube, DV, A, AIRPORTS)
 elif v == "airports":
-    views.airports(D, A, CUBE)
+    views.airports(DV, A, CUBE)
 elif v == "calendar":
-    views.calendar(D, A)
+    views.calendar(DV, A)
 else:
-    views.compare(D, A, B, CUBE)
+    views.compare(DV, A, B, CUBE)
 
 state.sync_url()
 with share:
     st.caption("This link reopens exactly this view (filters, view, selections).")
     st.code(state.share_url(), language=None)
-perf.caption(f"⏱ render {time.perf_counter() - T0:.2f} s · cube rows in memory {fmt_n(len(CUBE))} · "
-             f"active rows {fmt_n(len(cube))} · aggregation: pre-binned hourly sums")
+perf.caption(f"⏱ render {time.perf_counter() - T0:.2f} s (server, this run) · rows in memory {fmt_n(rows_in_memory(DV))}"
+             f"{' (10× synthetic)' if ss.x10 else ''} · hourly-cube rows after filters {fmt_n(len(cube))} · "
+             "aggregation: additive sums, re-aggregated per view")

@@ -16,6 +16,11 @@ AGG = ROOT / "data" / "agg"
 r = lambda n: pd.read_csv(AGG / f"{n}.csv.gz", dtype={"tail": str})  # noqa: E731
 
 
+AIRLINE = {"AA": "American", "AS": "Alaska", "B6": "JetBlue", "DL": "Delta", "F9": "Frontier", "G4": "Allegiant",
+           "HA": "Hawaiian", "MQ": "Envoy", "NK": "Spirit", "OH": "PSA", "OO": "SkyWest", "UA": "United",
+           "WN": "Southwest", "YX": "Republic", "9E": "Endeavor"}
+
+
 def p(x: float, d: int = 1) -> str:
     return f"{x * 100:.{d}f}%"
 
@@ -83,18 +88,27 @@ def main() -> None:
         uncertainty="Differences of 1-2 points between mid-table airlines are not meaningful for a traveller.",
         state={"view": "reliability", "rk_l": "avg_arr", "rk_r": "arr_ge15", "hl": "AS"}))
 
-    h = cube.groupby("dep_hour")[["flights", "dep_n", "dep15"]].sum()
-    h = h[h.flights >= max(300, h.flights.sum() * 0.005)]
-    h["r"] = h.dep15 / h.dep_n
-    cc = c.copy()
+    # same rule as the dashboard's "Which choice changes your risk the most?" dumbbell (% departing 15+ min late)
+    rng = []
+    for col, lab, fmt in [("dep_hour", "Departure hour", lambda v: f"{int(v):02d}:00"),
+                          ("origin40", "Departure airport", str),
+                          ("month", "Month", lambda v: ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep",
+                                                        "Oct", "Nov", "Dec"][int(v) - 1]),
+                          ("carrier", "Airline", lambda v: AIRLINE.get(v, v)), ("dow", "Day of week", lambda v: ["Mon", "Tue", "Wed", "Thu", "Fri",
+                                                                                          "Sat", "Sun"][int(v) - 1])]:
+        bb = cube[cube.origin40 != "Other"] if col == "origin40" else cube
+        h = bb.groupby(col)[["flights", "dep_n", "dep15"]].sum()
+        h = h[h.flights >= max(300, h.flights.sum() * 0.005)]
+        h["r"] = h.dep15 / h.dep_n
+        rng.append(f"{lab} {p(h.r.min())} ({fmt(h.r.idxmin())}) to {p(h.r.max())} ({fmt(h.r.idxmax())})")
     eps.append(dict(
         id="E5", question="Which choice changes the risk of a delay the most?",
         expectation="Not formulated in advance.",
-        observed=f"Departure hour spans {p(h.r.min())} ({int(h.r.idxmin()):02d}:00) to {p(h.r.max())} "
-                 f"({int(h.r.idxmax()):02d}:00); airline spans {p((cc.r15).min())} to {p((cc.r15).max())} (arrivals).",
-        interpretation="Time of day is the largest single lever for a traveller.",
+        observed="Share departing 15+ min late, best to worst value: " + "; ".join(rng) + ".",
+        interpretation="Time of day is the largest single lever for a traveller; the weekday matters least.",
         alternatives="Hour and airline are correlated (network carriers' schedules), ranges are marginal not causal.",
-        uncertainty="Ranges depend on the minimum-volume threshold used to exclude tiny groups.",
+        uncertainty="Ranges depend on the minimum-volume threshold used to exclude tiny groups "
+                    "(max(300 flights, 0.5% of the selection)).",
         state={"view": "causes", "f_m": "late"}))
 
     dl = daily[daily.carrier == "DL"].set_index("date")
@@ -110,20 +124,23 @@ def main() -> None:
         uncertainty="Attribution to the IT outage relies on external reporting.",
         state={"view": "calendar", "cal_m": "cancel", "cal_who": "DL", "cal_day": "2024-07-19"}))
 
-    cube["season"] = cube.month.map({12: "Winter", 1: "Winter", 2: "Winter", 6: "Summer", 7: "Summer", 8: "Summer"})
-    s = cube.groupby("season")[["arr_n", "arr15", "flights", "cancelled", "c_weather", "c_nas", "c_carrier",
-                                "c_late_aircraft", "c_security"]].sum()
-    tot = s[["c_weather", "c_nas", "c_carrier", "c_late_aircraft", "c_security"]].sum(axis=1)
+    cube["season"] = cube.month.map({12: "Winter", 1: "Winter", 2: "Winter", 3: "Spring", 4: "Spring", 5: "Spring",
+                                     6: "Summer", 7: "Summer", 8: "Summer", 9: "Fall", 10: "Fall", 11: "Fall"})
+    cz = ["c_weather", "c_nas", "c_carrier", "c_late_aircraft", "c_security"]
+    s = cube.groupby("season")[["arr_n", "arr15", "flights", "cancelled"] + cz].sum()
+    tot = s[cz].sum(axis=1)
     eps.append(dict(
         id="E7", question="Is winter the worst season for delays?",
         expectation="Winter will have more delays because of rain and storms; summer more because of holiday load.",
-        observed=f"Arriving 15+ min late: Jun-Aug {p(s.arr15['Summer'] / s.arr_n['Summer'])} vs Dec-Feb "
+        observed=f"Delay minutes per flight: summer (Jun-Aug) {tot['Summer'] / s.flights['Summer']:.1f}, winter "
+                 f"(Dec-Feb) {tot['Winter'] / s.flights['Winter']:.1f}, fall {tot['Fall'] / s.flights['Fall']:.1f}. "
+                 f"Arriving 15+ min late: summer {p(s.arr15['Summer'] / s.arr_n['Summer'])}, winter "
                  f"{p(s.arr15['Winter'] / s.arr_n['Winter'])}. Extreme-weather share of delay minutes: winter "
                  f"{p(s.c_weather['Winter'] / tot['Winter'])}, summer {p(s.c_weather['Summer'] / tot['Summer'])}.",
-        interpretation="Summer is worse overall; winter has a larger weather share. Partly confirmed.",
+        interpretation="Summer is worse overall; winter has a larger extreme-weather share. Partly confirmed.",
         alternatives="Summer thunderstorms are recorded mostly as NAS (normal weather), not as extreme weather.",
-        uncertainty="One year of data; December includes holiday peaks.",
-        state={"view": "compare", "m": "6-8", "b_m": "1-2"}))
+        uncertainty="One year of data; December 2024 and January-February 2024 are grouped as one winter.",
+        state={"view": "causes", "c_by": "season", "c_norm": "per_flight"}))
 
     w = wx.groupby("condition")[["flights", "cancelled", "dep_n", "dep15"]].sum()
     eps.append(dict(
@@ -144,7 +161,8 @@ def main() -> None:
     eps.append(dict(
         id="E9", question="Which airline is most reliable from Atlanta to New York LaGuardia in May-August?",
         expectation="User-observation task 1 (replaces the Rome-Budapest question, which the US data cannot answer).",
-        observed="; ".join(f"{k}: {p(v.r)} late (n = {int(v.flights):,})" for k, v in q.sort_values("r").iterrows()),
+        observed="Arriving 15+ min late, May-Aug 2024: " + "; ".join(f"{AIRLINE.get(k, k)} {p(v.r)} (n = {int(v.flights):,})"
+                                                                     for k, v in q.sort_values("r").iterrows()) + ".",
         interpretation="Answerable in seconds with the route planner and the month filter.",
         alternatives="Few airlines fly a given route; differences reflect schedules as well as airlines.",
         uncertainty="Route-level n can be small for minor carriers.",
