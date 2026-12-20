@@ -633,6 +633,10 @@ def calendar(D: dict, A: Slice) -> None:
           yaxis=dict(tickvals=list(range(7)), ticktext=["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"],
                      autorange="reversed", showgrid=False))
     days_ = list(dl.index.strftime("%Y-%m-%d"))
+    if st.session_state.cal_day in days_:
+        k0 = days_.index(st.session_state.cal_day)
+        fig.add_trace(go.Scatter(x=[wk[k0]], y=[dw[k0]], mode="markers", hoverinfo="skip", showlegend=False,
+                                 marker=dict(symbol="square-open", size=17, color=VERMILLION, line=dict(width=3, color=VERMILLION))))
 
     def _day(k: int) -> None:
         if k < len(days_):
@@ -644,19 +648,23 @@ def calendar(D: dict, A: Slice) -> None:
     if len(one):
         one["c"] = one.cancelled / one.flights * 100
         one["l"] = one.dep15 / one.dep_n.replace(0, np.nan) * 100
-        one = one.sort_values("c")
+        one = one.sort_values("c", ascending=False)
         fig = go.Figure()
         fig.add_trace(go.Bar(y=[NAMES.get(c, c) for c in one.carrier], x=one.l, orientation="h", name="Departed 15+ min late",
-                             marker=dict(color=BLUE), customdata=one.flights,
+                             marker=dict(color=BLUE), customdata=one.flights, text=[f"{v:.0f}%" for v in one.l],
+                             textposition="outside", cliponaxis=False,
                              hovertemplate="%{y}: %{x:.1f}% late<br>n = %{customdata:,.0f} flights<extra></extra>"))
         fig.add_trace(go.Bar(y=[NAMES.get(c, c) for c in one.carrier], x=one.c, orientation="h", name="Cancelled",
-                             marker=dict(color=VERMILLION), customdata=one.flights,
+                             marker=dict(color=VERMILLION), customdata=one.flights, text=[f"{v:.0f}%" for v in one.c],
+                             textposition="outside", cliponaxis=False,
                              hovertemplate="%{y}: %{x:.1f}% cancelled<br>n = %{customdata:,.0f} flights<extra></extra>"))
         badges(f"n = {fmt_n(one.flights.sum())} flights on {day:%d %b %Y}", "unit: % of each airline's flights that day",
-               x10_tag())
+               "all airlines of slice A (the calendar's airline choice does not filter this chart)",
+               "% late excludes that day's cancelled flights", x10_tag())
         style(fig, height=max(340, 38 * len(one) + 140), barmode="group", title=f"{day:%A %d %B %Y}",
-              xaxis=dict(ticksuffix="%", title="% of that airline's flights that day"),
-              legend=dict(orientation="h", y=-0.12, yanchor="top"), margin=dict(l=90, r=25, t=50, b=90))
+              xaxis=dict(ticksuffix="%", title="% of that airline's flights that day", range=[0, 108], side="top"),
+              yaxis=dict(autorange="reversed"), legend=dict(orientation="h", y=1.0, yanchor="bottom", x=0.35),
+              margin=dict(l=90, r=25, t=90, b=20))
         show(fig, key="day")
 
 
@@ -709,7 +717,8 @@ def compare(D: dict, A: Slice, B: Slice, CUBE: pd.DataFrame) -> None:
             fig.add_trace(go.Scatter(x=h.index, y=h.late * 100, name=nm, mode="lines+markers", line=dict(color=col, width=3),
                                      customdata=h.flights, hovertemplate=nm + " %{x}:00 · %{y:.1f}%<br>n = %{customdata:,.0f}<extra></extra>"))
         style(fig, height=380, title="% departing 15+ min late by hour", xaxis=dict(title="Departure hour", dtick=2),
-              yaxis=dict(ticksuffix="%", rangemode="tozero"), legend=dict(orientation="h", y=1.12))
+              yaxis=dict(ticksuffix="%", rangemode="tozero"), legend=dict(orientation="h", y=-0.22, x=0),
+              margin=dict(l=55, r=25, t=50, b=80))
         show(fig, key="cmp_hour")
     with c2:
         fig = go.Figure()
@@ -717,8 +726,10 @@ def compare(D: dict, A: Slice, B: Slice, CUBE: pd.DataFrame) -> None:
             g = cc.groupby("leg_c")[["n", "dep15"]].sum()
             fig.add_trace(go.Scatter(x=g.index, y=g.dep15 / g.n * 100, name=nm, mode="lines+markers", line=dict(color=col, width=3),
                                      customdata=g.n, hovertemplate=nm + " flight %{x}: %{y:.1f}%<br>n = %{customdata:,.0f}<extra></extra>"))
-        style(fig, height=380, title="% late by the aircraft's n-th flight of the day", xaxis=dict(title="n-th flight", dtick=1),
-              yaxis=dict(ticksuffix="%", rangemode="tozero"), legend=dict(orientation="h", y=1.12))
+        style(fig, height=380, title="% late by the aircraft's n-th flight of the day",
+              xaxis=dict(title="n-th flight of the day (8 = 8 or more)", dtick=1),
+              yaxis=dict(ticksuffix="%", rangemode="tozero"), legend=dict(orientation="h", y=-0.22, x=0),
+              margin=dict(l=55, r=25, t=50, b=80))
         show(fig, key="cmp_legs")
     fig = go.Figure()
     for c_, nm in CAUSES.items():
