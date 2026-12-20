@@ -58,6 +58,22 @@ project, with the trigger for each change.
 Every claim can be re-checked on another slice (period, airline, airport, weekday, hour) with the same scales:
 KPI table with B − A, hour profile, snowball profile and cause composition, A in blue and B in orange.
 
+## Labels, legends and hints
+
+* **Reliability scatter:** every airline is named (identity is the point of the chart), but labels are placed by a
+  deterministic greedy algorithm (`dashboard/theme.py: place_labels`): positions around each bubble at growing
+  distance, rejecting any that overlap another label, another bubble or whose leader line crosses a bubble; a thin
+  leader line is drawn when the label sits away from its bubble. Checked offline on all 20 axis combinations
+  (0 overlapping label pairs at the default layout). Alternatives rejected: labels only on hover (novices cannot
+  identify airlines), plotly's fixed `top center` text (collided at Southwest / United / Alaska).
+* **Map:** only airports with no busier labelled airport within ~2.2° are labelled, and each label goes on the side
+  with no neighbouring airport (DCA below, SFO left); every airport keeps its hover label.
+* **Colour bars:** unit in the title and on the ticks; tick labels sit below their ticks so the top label never
+  collides with the title.
+* **Interaction hints:** one grey "How to use" line above each chart, never inside the plotting area.
+* **Badges:** each chart header states n, what was excluded and why, the aggregation unit, the normalisation or
+  threshold in force, which global filters do not apply to that table, and "×10 synthetic counts" in stress mode.
+
 ## Colour
 
 Okabe-Ito categorical palette (validated with a CVD simulator script: adjacent-pair ΔE ≥ 8 under protan/deutan/tritan;
@@ -80,3 +96,10 @@ calendar) uses blue–grey–vermillion with a neutral midpoint.
 | 9 | v5 | Click handling switched to `point_index` / `curve_number`; transparent marker overlay on heatmaps; map made hover-only | clicks reran the app but highlighted nothing on Streamlit 1.68 (heatmaps and geo traces do not emit point selections) |
 | 10 | v5 | Data tab removed from the app (moved to the report and docs/data-audit.md) | user decision |
 | 11 | v5 | URL view state, copy link, reset, A/B comparator, n badges, task labels, 10× stress mode, episodes layer | course rubric |
+| 12 | v6 (audit) | Numbers re-verified by script (`scripts/verify_numbers.py`); report corrected (an aircraft's 2nd / 3rd / 5th flight late = 18.2 / 22.2 / 29.1 %, summer = 26.0 %); checks anchored to each value's label; episode E5 now uses the dumbbell's exact rule, E7 restores the season view it describes | cross-check found four mismatches in the report and two in the episodes |
+| 13 | v6 | Every URL field validated; auto-chosen values (example aircraft, route fallback) kept out of the link; Gantt selection stored in the link | a plain view gained `plane=…` in its link; an edited link could crash a selectbox |
+| 14 | v6 | Badges reconcile populations (6,982,746 operated departures; 5,104,094 turns with both delays known out of 5,156,478 valid turns); active-filter line under the KPIs | n differed between the snowball text and the heatmap badge |
+| 15 | v6 | Scatter labels placed with leader lines; map labels decluttered and side-placed; colour-bar units; selected heatmap cell and calendar day outlined; route bars show n; day bars show values | label collisions (Southwest/United/Alaska, DCA/BWI), no visible selection |
+| 16 | v6 | 10× mode replicates every aggregate table (not only the hourly cube) | snowball, calendar, routes and weather views were not scaled although the banner said "every view" |
+| 17 | v6 | Clicks: callback + chart remount after each click; dropdown alternative for highlighting | a second click on another bubble was swallowed by the previous selection |
+| 18 | v6 | Changed dashboard modules are reloaded on Streamlit Cloud | after a push the new app.py ran against a cached old module (ImportError) |

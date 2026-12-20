@@ -107,3 +107,10 @@ Departure delay is strongly right-skewed: median -2 min (most flights leave earl
 * Weather join covers 10 airports and the departure hour only (not the destination or en route).
 * Turn time is scheduled, not actual ground time.
 * One year (2024); events such as the 19 July IT outage and hurricanes are part of it.
+
+## Populations used by the snowball views (reconciled)
+
+* **Operated departures ordered by aircraft and day** (snowball line): 6,982,746 = all 7,079,061 flights minus 96,315 cancelled. All 20,152 flights without a tail number are cancelled ones, so no operated flight is lost to a missing tail number.
+* **Valid aircraft turns**: 5,156,478 (previous flight of the same tail landed at this airport the same day, positive scheduled ground time). The propagation heatmap uses the turns where both the previous arrival delay and this departure delay are known; the difference (turns where either flight was cancelled or diverted) is reported in the heatmap's badge and in `docs/verification-numbers.md`.
+* **First flight of the day** = the aircraft's flight with leg number 1 (chronological), used by the first-flight split.
+* **Example aircraft-days** (timeline): a fixed random sample of 300 + 200 aircraft-days with 4+ flights (`pipeline/make_tables.py`). The sampling step classified days as late/on-time by the first row in file order rather than by the chronologically first flight, so 11 of the 300 'late-start' days actually started on time. The dashboard classifies each example by its chronologically first flight (289 late-start, 211 on-time days), so labels shown are correct; only the sample balance differs from 300/200. The snowball statistics do not use this sample.

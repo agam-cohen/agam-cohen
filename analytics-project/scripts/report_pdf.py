@@ -25,12 +25,35 @@ code { direction: ltr; unicode-bidi: embed; font-family: 'DejaVu Sans Mono', mon
 img { display: block; width: 100%; margin: 3mm auto 1mm; border: 1px solid #d7dde3; page-break-inside: avoid; }
 figure { margin: 0 0 4mm; page-break-inside: avoid; }
 figcaption { font-size: 9pt; color: #52606d; text-align: center; }
-table { border-collapse: collapse; margin: 3mm auto; font-size: 10pt; }
+table { border-collapse: collapse; margin: 3mm auto; font-size: 10pt; page-break-inside: avoid; }
 th, td { border: 1px solid #c5ced8; padding: 3px 9px; text-align: center; }
 th { background: #eef3f8; }
 blockquote { border-right: 4px solid #E69F00; border-left: none; margin: 3mm 0; padding: 2mm 4mm; background: #fff7e6; }
 hr { border: none; border-top: 1px solid #d7dde3; margin: 6mm 0; }
 """
+
+
+# a leading sign counts only if it is not the hyphen of a Hebrew prefix (ב-30, ו-180, ל-2024)
+NUM_RUN = re.compile(r"(?:(?<![\u0590-\u05FF])[\u2212\-+])?\d(?:[\d.,:%/×\u2212–→ ]|-(?=\d))*[\d%][A-Za-z×]*"
+                     r"|(?:(?<![\u0590-\u05FF])[\u2212\-+])?\d[A-Za-z×]*")  # unit letters stay attached (9MB, 10×)
+
+
+def isolate_numbers(html: str) -> str:
+    """Hebrew (RTL) text with embedded numbers: wrap every number run (e.g. "96,315, 1.36%", "−2", "7.7%–32.1%",
+    "19:00–20:00") in <bdi dir="ltr"> so the bidi algorithm cannot reorder its parts. Tags and <code>/<a> content
+    are left alone."""
+    out, depth_code = [], 0
+    for part in re.split(r"(<[^>]+>)", html.replace("\u200e", "")):
+        if part.startswith("<"):
+            tag = part[1:].split()[0].strip("/>").lower() if len(part) > 2 else ""
+            if tag in ("code", "a", "pre"):
+                depth_code += -1 if part.startswith("</") else 1
+            out.append(part)
+        elif depth_code > 0 or not part.strip():
+            out.append(part)
+        else:
+            out.append(NUM_RUN.sub(lambda m: f'<bdi dir="ltr">{m.group(0)}</bdi>', part))
+    return "".join(out)
 
 
 def main() -> None:
@@ -49,6 +72,24 @@ def main() -> None:
     html = re.sub(r'<p><img alt="([^"]*)" src="([^"]+)" ?/?></p>',
                   r'<figure><img src="\2" alt="\1"><figcaption>\1</figcaption></figure>', html)
     html = re.sub(r'(https?://[^\s<"]+)(?![^<]*</a>)(?![^<]*">)', r'<a href="\1">\1</a>', html)
+    html = isolate_numbers(html)
+    # embed 1600-px JPEG copies of the figures to keep the PDF small (the PNGs stay in the repo)
+    import tempfile
+    from PIL import Image
+    tmpdir = Path(tempfile.mkdtemp())
+
+    def small(m):
+        src = DOCS / m.group(1)
+        if not src.exists():
+            return m.group(0)
+        im = Image.open(src).convert("RGB")
+        if im.width > 1600:
+            im = im.resize((1600, round(im.height * 1600 / im.width)), Image.LANCZOS)
+        dst = tmpdir / (src.stem + ".jpg")
+        im.save(dst, quality=85)
+        return f'src="{dst.as_uri()}"'
+
+    html = re.sub(r'src="([^"]+\.png)"', small, html)
     page = f'<!DOCTYPE html><html lang="he" dir="rtl"><head><meta charset="utf-8"><style>{CSS}</style></head><body>{html}</body></html>'
     out_html = DOCS / "final-report.html"
     out_html.write_text(page, encoding="utf-8")

@@ -1,0 +1,462 @@
+{
+ "base_url": "https://analytics-project.streamlit.app/",
+ "viewport": [
+  1400,
+  900
+ ],
+ "screenshot_width": 1280,
+ "note": "crop/annotation coordinates are pixels of a 1280-px-wide screenshot of a 1400x900 viewport",
+ "figures": {
+  "00_overview": {
+   "url": "https://analytics-project.streamlit.app/",
+   "section": null,
+   "crop": [
+    0,
+    0,
+    1280,
+    822
+   ],
+   "annotations": []
+  },
+  "01_snowball_first_flight": {
+   "url": "https://analytics-project.streamlit.app/?s_split=first",
+   "section": "Does one late flight",
+   "crop": [
+    60,
+    0,
+    1220,
+    676
+   ],
+   "annotations": [
+    {
+     "shape": "ellipse",
+     "box": [
+      192,
+      319,
+      220,
+      347
+     ],
+     "label": "first flight 1-3 h late: 78% of flight 2 leaves late",
+     "at": [
+      232,
+      296
+     ]
+    },
+    {
+     "shape": "ellipse",
+     "box": [
+      1098,
+      472,
+      1130,
+      504
+     ],
+     "label": "first flight on time: 12% (flight 2) to 27% (flight 8+)",
+     "at": [
+      640,
+      538
+     ]
+    }
+   ]
+  },
+  "02_propagation_heatmap": {
+   "url": "https://analytics-project.streamlit.app/?s_split=first",
+   "section": "How much of a late arrival",
+   "crop": [
+    60,
+    0,
+    1220,
+    598
+   ],
+   "annotations": [
+    {
+     "shape": "rect",
+     "box": [
+      206,
+      330,
+      331,
+      534
+     ],
+     "label": "landed 15+ min late, < 30 min on the ground: 80-100% leave late",
+     "at": [
+      206,
+      206
+     ]
+    },
+    {
+     "shape": "rect",
+     "box": [
+      708,
+      371,
+      833,
+      411
+     ],
+     "label": "30-59 min late, 90-119 min on the ground: 27%",
+     "at": [
+      700,
+      206
+     ]
+    }
+   ]
+  },
+  "03_one_airplane": {
+   "url": "https://analytics-project.streamlit.app/?s_split=first",
+   "section": "One airplane, one day",
+   "crop": [
+    60,
+    170,
+    1220,
+    680
+   ],
+   "annotations": []
+  },
+  "04_reliability_scatter": {
+   "url": "https://analytics-project.streamlit.app/?view=reliability&hl=AS",
+   "section": "Which airline is reliable",
+   "crop": [
+    60,
+    0,
+    1220,
+    752
+   ],
+   "annotations": [
+    {
+     "shape": "ellipse",
+     "box": [
+      497,
+      415,
+      541,
+      459
+     ],
+     "label": "Alaska: 4.5 min average, but 22.1% arrive 15+ min late",
+     "at": [
+      150,
+      352
+     ]
+    },
+    {
+     "shape": "ellipse",
+     "box": [
+      215,
+      507,
+      259,
+      551
+     ],
+     "label": "Republic: best on both measures",
+     "at": [
+      150,
+      578
+     ]
+    }
+   ]
+  },
+  "05_rank_slope": {
+   "url": "https://analytics-project.streamlit.app/?view=reliability&hl=AS",
+   "section": "Same airlines, two rankings",
+   "crop": [
+    60,
+    0,
+    1220,
+    712
+   ],
+   "annotations": [
+    {
+     "shape": "ellipse",
+     "box": [
+      380,
+      343,
+      452,
+      367
+     ],
+     "label": "#5 by average delay",
+     "at": [
+      150,
+      343
+     ]
+    },
+    {
+     "shape": "ellipse",
+     "box": [
+      844,
+      532,
+      908,
+      556
+     ],
+     "label": "#11 by % late",
+     "at": [
+      930,
+      536
+     ]
+    }
+   ]
+  },
+  "06_when_heatmap": {
+   "url": "https://analytics-project.streamlit.app/?view=when&w_cell=5%7C20",
+   "section": "When is the risk",
+   "crop": [
+    60,
+    50,
+    1220,
+    684
+   ],
+   "annotations": [
+    {
+     "shape": "rect",
+     "box": [
+      371,
+      287,
+      478,
+      512
+     ],
+     "label": "05-07 h: 8-10% late",
+     "at": [
+      371,
+      260
+     ]
+    },
+    {
+     "shape": "rect",
+     "box": [
+      834,
+      287,
+      977,
+      512
+     ],
+     "label": "18-21 h: 30-32% late",
+     "at": [
+      834,
+      260
+     ]
+    }
+   ]
+  },
+  "07_causes_by_hour": {
+   "url": "https://analytics-project.streamlit.app/?view=causes",
+   "section": "What are delays made of",
+   "crop": [
+    60,
+    0,
+    1220,
+    668
+   ],
+   "annotations": [
+    {
+     "shape": "ellipse",
+     "box": [
+      408,
+      560,
+      448,
+      624
+     ],
+     "label": "06:00: 14% of delay minutes come from a late incoming plane",
+     "at": [
+      180,
+      648
+     ]
+    },
+    {
+     "shape": "ellipse",
+     "box": [
+      960,
+      455,
+      1045,
+      624
+     ],
+     "label": "19:00-20:00: 50%",
+     "at": [
+      930,
+      648
+     ]
+    }
+   ]
+  },
+  "08_factor_ranges": {
+   "url": "https://analytics-project.streamlit.app/?view=causes",
+   "section": "Which choice changes",
+   "crop": [
+    60,
+    0,
+    1220,
+    568
+   ],
+   "annotations": []
+  },
+  "09_weather": {
+   "url": "https://analytics-project.streamlit.app/?view=causes",
+   "section": "Does bad weather",
+   "crop": [
+    60,
+    42,
+    1220,
+    680
+   ],
+   "annotations": []
+  },
+  "10_causes_by_season": {
+   "url": "https://analytics-project.streamlit.app/?view=causes&c_by=season&c_norm=per_flight",
+   "section": "What are delays made of",
+   "crop": [
+    60,
+    0,
+    1220,
+    668
+   ],
+   "annotations": [
+    {
+     "shape": "rect",
+     "box": [
+      680,
+      298,
+      890,
+      620
+     ],
+     "label": "Summer: 19.5 delay minutes per flight",
+     "at": [
+      672,
+      270
+     ]
+    },
+    {
+     "shape": "rect",
+     "box": [
+      939,
+      470,
+      1150,
+      620
+     ],
+     "label": "Fall: 8.8",
+     "at": [
+      1000,
+      444
+     ]
+    }
+   ]
+  },
+  "11_airport_map": {
+   "url": "https://analytics-project.streamlit.app/?view=airports",
+   "section": "Where do delays start",
+   "crop": [
+    60,
+    0,
+    1220,
+    680
+   ],
+   "annotations": []
+  },
+  "12_route_planner": {
+   "url": "https://analytics-project.streamlit.app/?view=airports",
+   "section": "Which airline should I take",
+   "crop": [
+    60,
+    136,
+    1220,
+    670
+   ],
+   "annotations": []
+  },
+  "13_calendar_delta": {
+   "url": "https://analytics-project.streamlit.app/?view=calendar&cal_who=DL",
+   "section": "Which days of 2024",
+   "crop": [
+    60,
+    0,
+    1220,
+    472
+   ],
+   "annotations": [
+    {
+     "shape": "rect",
+     "box": [
+      627,
+      198,
+      665,
+      414
+     ],
+     "label": "Delta, 19-22 July: 38-47% of flights cancelled",
+     "at": [
+      600,
+      446
+     ]
+    }
+   ]
+  },
+  "14_day_19_july": {
+   "url": "https://analytics-project.streamlit.app/?view=calendar&cal_who=DL",
+   "section": null,
+   "crop": [
+    60,
+    0,
+    1220,
+    668
+   ],
+   "annotations": []
+  },
+  "15_compare_a_b": {
+   "url": "https://analytics-project.streamlit.app/?view=compare",
+   "section": "Slice comparator",
+   "crop": [
+    60,
+    0,
+    1220,
+    596
+   ],
+   "annotations": []
+  },
+  "15b_compare_curves": {
+   "url": "https://analytics-project.streamlit.app/?view=compare",
+   "section": "Slice comparator",
+   "crop": [
+    60,
+    72,
+    1220,
+    672
+   ],
+   "annotations": []
+  },
+  "16_stress_10x": {
+   "url": "https://analytics-project.streamlit.app/?view=reliability&x10=True",
+   "section": null,
+   "crop": [
+    330,
+    120,
+    1210,
+    570
+   ],
+   "annotations": [],
+   "compose_with": "16b_stress_10x_caption"
+  },
+  "16b_stress_10x_caption": {
+   "url": "https://analytics-project.streamlit.app/?view=reliability&x10=True",
+   "section": null,
+   "crop": [
+    10,
+    680,
+    272,
+    792
+   ],
+   "annotations": [
+    {
+     "shape": "rect",
+     "box": [
+      14,
+      684,
+      268,
+      788
+     ],
+     "label": "",
+     "at": null
+    }
+   ]
+  },
+  "17_episode": {
+   "url": "https://analytics-project.streamlit.app/?view=calendar&cal_who=DL&ep=E6",
+   "section": null,
+   "crop": [
+    340,
+    0,
+    1205,
+    818
+   ],
+   "annotations": []
+  }
+ }
+}
