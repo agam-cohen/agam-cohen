@@ -1,0 +1,128 @@
+[
+  {
+    "id": "E1",
+    "question": "Does a delay snowball through an aircraft's day?",
+    "expectation": "If a plane's early flight is late, its later flights that day will also be late.",
+    "observed": "1st flight of the day: 11.7% depart 15+ min late (n = 1,713,529); flight 7: 33.5% (n = 110,764). Mean departure delay rises from 6.9 to 24.2 min.",
+    "interpretation": "Delay accumulates along the aircraft rotation.",
+    "alternatives": "Later flights also depart in busier afternoon/evening hours (congestion, thunderstorms), so part of the rise is time-of-day, not propagation.",
+    "uncertainty": "Tail-number linking excludes flights without a tail number; 8 = 8 or more flights.",
+    "state": {
+      "view": "snowball",
+      "s_split": "all",
+      "s_metric": "late"
+    }
+  },
+  {
+    "id": "E2",
+    "question": "How much of a late arrival is passed on, and does ground time stop it?",
+    "expectation": "Not formulated in advance (follow-up question to E1).",
+    "observed": "After landing 15+ min late, 74.5% of next departures are 15+ min late (n = 885,845) vs 10.9% after an on-time landing (n = 4,218,249). With <30 min scheduled ground time: 96.3%; with 90-119 min: 43.0% (mean 30 min absorbed).",
+    "interpretation": "Scheduled turn time is the main brake on propagation.",
+    "alternatives": "Long turns are more common at outstations and off-peak hours, which are less congested anyway.",
+    "uncertainty": "Turn time is the scheduled, not actual, ground time.",
+    "state": {
+      "view": "snowball",
+      "p_metric": "late"
+    }
+  },
+  {
+    "id": "E3",
+    "question": "If the plane's first flight of the day is late, what happens to its later flights?",
+    "expectation": "Later flights of the same plane will be late as well.",
+    "observed": "Later flights late when the first flight was on time/early: 19.8% (n = 4,169,252); 1-3 hours late: 66.7% (n = 123,808).",
+    "interpretation": "Confirmed at aircraft level. The same test at system level on the 8,837-flight sample was inconclusive (morning vs evening Spearman rho = 0.07) because flights could not be linked.",
+    "alternatives": "Bad-weather days delay both the first and later flights (common cause).",
+    "uncertainty": "Weather-day confounding is not removed.",
+    "state": {
+      "view": "snowball",
+      "s_split": "first"
+    }
+  },
+  {
+    "id": "E4",
+    "question": "Is the airline with a low average delay also the one least likely to be late?",
+    "expectation": "An airline with a low average delay will also have few 15+ minute delays and few cancellations.",
+    "observed": "Alaska (AS): rank 5 by average arrival delay (4.5 min) but rank 11 by share arriving 15+ min late (22.1%). SkyWest (OO): rank 9 → 5. Best by share late: Republic (14.1%); worst: Frontier (28.7%).",
+    "interpretation": "The mean is pulled by early arrivals and a few extreme delays; rankings differ by measure.",
+    "alternatives": "Network differences (hubs, route length, regional vs mainline) - not airline effort alone.",
+    "uncertainty": "Differences of 1-2 points between mid-table airlines are not meaningful for a traveller.",
+    "state": {
+      "view": "reliability",
+      "rk_l": "avg_arr",
+      "rk_r": "arr_ge15",
+      "hl": "AS"
+    }
+  },
+  {
+    "id": "E5",
+    "question": "Which choice changes the risk of a delay the most?",
+    "expectation": "Not formulated in advance.",
+    "observed": "Departure hour spans 7.7% (06:00) to 32.1% (20:00); airline spans 14.1% to 28.7% (arrivals).",
+    "interpretation": "Time of day is the largest single lever for a traveller.",
+    "alternatives": "Hour and airline are correlated (network carriers' schedules), ranges are marginal not causal.",
+    "uncertainty": "Ranges depend on the minimum-volume threshold used to exclude tiny groups.",
+    "state": {
+      "view": "causes",
+      "f_m": "late"
+    }
+  },
+  {
+    "id": "E6",
+    "question": "Which airline had an unusual week, and why?",
+    "expectation": "Not formulated in advance (question from the user-observation task).",
+    "observed": "Delta cancelled 19 Jul 42%, 20 Jul 44%, 21 Jul 47%, 22 Jul 38% of its flights (n per day ≈ 3,051).",
+    "interpretation": "Matches the 19 July 2024 CrowdStrike/Windows IT outage; DOT classified the disruption as controllable by the airline.",
+    "alternatives": "None found in the data; the event is external information (news), not in the dataset.",
+    "uncertainty": "Attribution to the IT outage relies on external reporting.",
+    "state": {
+      "view": "calendar",
+      "cal_m": "cancel",
+      "cal_who": "DL",
+      "cal_day": "2024-07-19"
+    }
+  },
+  {
+    "id": "E7",
+    "question": "Is winter the worst season for delays?",
+    "expectation": "Winter will have more delays because of rain and storms; summer more because of holiday load.",
+    "observed": "Arriving 15+ min late: Jun-Aug 26.0% vs Dec-Feb 20.4%. Extreme-weather share of delay minutes: winter 8.1%, summer 5.4%.",
+    "interpretation": "Summer is worse overall; winter has a larger weather share. Partly confirmed.",
+    "alternatives": "Summer thunderstorms are recorded mostly as NAS (normal weather), not as extreme weather.",
+    "uncertainty": "One year of data; December includes holiday peaks.",
+    "state": {
+      "view": "compare",
+      "m": "6-8",
+      "b_m": "1-2"
+    }
+  },
+  {
+    "id": "E8",
+    "question": "Does bad weather at the departure airport delay flights?",
+    "expectation": "Storms and rain will increase delays.",
+    "observed": "Thunderstorm hours: 60.4% late, 10.0% cancelled (n = 20,600); clear: 21.6% late, 1.0% cancelled (n = 2,130,905).",
+    "interpretation": "Severe weather multiplies risk but is rare, so it explains a small share of annual delay.",
+    "alternatives": "Weather elsewhere in the network (destination, previous airport) is not captured.",
+    "uncertainty": "Weather matched for 10 airports only, by departure hour.",
+    "state": {
+      "view": "causes",
+      "wx_y": "late"
+    }
+  },
+  {
+    "id": "E9",
+    "question": "Which airline is most reliable from Atlanta to New York LaGuardia in May-August?",
+    "expectation": "User-observation task 1 (replaces the Rome-Budapest question, which the US data cannot answer).",
+    "observed": "NK: 11.5% late (n = 122); DL: 25.6% late (n = 1,570); WN: 30.7% late (n = 482); F9: 33.9% late (n = 244); B6: 35.2% late (n = 473)",
+    "interpretation": "Answerable in seconds with the route planner and the month filter.",
+    "alternatives": "Few airlines fly a given route; differences reflect schedules as well as airlines.",
+    "uncertainty": "Route-level n can be small for minor carriers.",
+    "state": {
+      "view": "airports",
+      "m": "5-8",
+      "r_o": "ATL",
+      "r_d": "LGA",
+      "r_m": "arr_ge15"
+    }
+  }
+]
