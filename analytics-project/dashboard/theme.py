@@ -48,11 +48,21 @@ def style(fig: go.Figure, **kw) -> go.Figure:
     return fig
 
 
-def show(fig: go.Figure, key: str | None = None, select: bool = False) -> list[dict]:
-    """Draw a chart. With select=True return clicked points as dicts (curve_number, point_index, x, y)."""
+def selected_points(key: str) -> list[dict]:
+    """Points currently selected on chart `key` (usable inside an on_select callback)."""
+    ev = st.session_state.get(key)
+    sel = ev.get("selection", {}) if hasattr(ev, "get") else getattr(ev, "selection", {})
+    pts = sel.get("points", []) if hasattr(sel, "get") else getattr(sel, "points", [])
+    return [dict(p) for p in (pts or []) if hasattr(p, "get")]
+
+
+def show(fig: go.Figure, key: str | None = None, select: bool = False, on_select=None) -> list[dict]:
+    """Draw a chart. With select=True return clicked points as dicts (curve_number, point_index, x, y).
+    on_select: optional callback run before the rerun (may change widget state)."""
     if select:
         try:
-            ev = st.plotly_chart(fig, key=key, on_select="rerun", selection_mode=("points",), **wide(st.plotly_chart))
+            ev = st.plotly_chart(fig, key=key, on_select=on_select or "rerun", selection_mode=("points",),
+                                 **wide(st.plotly_chart))
             sel = ev.get("selection", {}) if hasattr(ev, "get") else getattr(ev, "selection", {})
             pts = sel.get("points", []) if hasattr(sel, "get") else getattr(sel, "points", [])
             return [dict(p) for p in (pts or []) if hasattr(p, "get")]

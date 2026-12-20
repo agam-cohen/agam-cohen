@@ -11,7 +11,7 @@ import streamlit as st
 from . import state
 from .data import CAUSES, COORDS, DOW, MONTHS, NAMES, SEASON, SUMS, Slice, rates, total
 from .theme import (A_COL, B_COL, BLUE, DIV, GREEN, GREY, INK, INK2, LIGHT, OI, ORANGE, PINK, SEQ, SKY, VERMILLION,
-                    badges, clicked_index, fmt_n, pct, question, show, style, task, wide)
+                    badges, clicked_index, fmt_n, selected_points, pct, question, show, style, task, wide)
 
 CAUSE_COL = {"c_late_aircraft": BLUE, "c_carrier": ORANGE, "c_nas": GREEN, "c_weather": SKY, "c_security": PINK}
 MEASURES = {"late": ("% departing 15+ min late", 100, "%"), "cancel": ("% cancelled", 100, "%"),
@@ -204,8 +204,18 @@ def reliability(cube: pd.DataFrame, TOT: pd.Series) -> None:
     ccol, cm = st.session_state.rel_c, COPT[st.session_state.rel_c][1]
     thr = st.session_state.rel_thr
     ycol = f"arr_ge{thr}"
-    hl = st.session_state.get("hl") or ""
-    st.caption("Click a bubble to highlight that airline in both charts.")
+    opts = [""] + list(cr.index)
+    if st.session_state.get("hl") not in opts:
+        st.session_state["hl"] = ""
+    st.selectbox("Highlight airline (or click a bubble)", opts, key="hl",
+                 format_func=lambda c: "None" if not c else NAMES.get(c, c))
+    hl = st.session_state.hl
+    order = list(cr.index)
+
+    def _pick() -> None:
+        i = clicked_index(selected_points("rel"))
+        if i is not None and i < len(order):
+            st.session_state["hl"] = order[i]
     fig = go.Figure(go.Scatter(
         x=cr[xcol] * xm, y=cr[ycol] * 100, mode="markers+text", text=[NAMES.get(c, c) for c in cr.index],
         textposition="top center", textfont=dict(color=INK),
@@ -223,10 +233,7 @@ def reliability(cube: pd.DataFrame, TOT: pd.Series) -> None:
     fig.add_vline(x=TOT[xcol] * xm, line=dict(color=GREY, dash="dot"))
     style(fig, height=540, xaxis=dict(title=XOPT[xcol][0]), yaxis=dict(title=f"Arrived {thr}+ minutes late (%)",
                                                                        ticksuffix="%", rangemode="tozero"))
-    i = clicked_index(show(fig, key="rel", select=True))
-    if i is not None and i < len(cr) and cr.index[i] != hl:
-        st.session_state["hl"] = hl = cr.index[i]
-        st.rerun()
+    show(fig, key="rel", select=True, on_select=_pick)
 
     st.divider()
     question("Same airlines, two rankings")
