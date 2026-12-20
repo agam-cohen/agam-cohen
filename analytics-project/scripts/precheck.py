@@ -51,7 +51,7 @@ def main() -> None:
     ph = []
     for p in list(ROOT.glob("docs/*.md")) + [ROOT / "README.md"]:
         for i, line in enumerate(p.read_text(encoding="utf-8").splitlines(), 1):
-            if re.search(r"PLACEHOLDER|TODO|TBD|<!-- TEAM|\[למלא|To be completed", line):
+            if re.search(r"PLACEHOLDER|TODO|TBD|<!-- TEAM|\[למלא|\[להשלמה|To be completed", line):
                 ph.append(f"{p.name}:{i}")
     check("Open placeholders (fill before submitting)", not ph, ", ".join(ph) or "none", required=False)
     secrets = [p.name for p in ROOT.rglob("*") if p.is_file() and p.suffix in {".py", ".md", ".json", ".toml"}
